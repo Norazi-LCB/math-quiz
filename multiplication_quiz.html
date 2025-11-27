@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>4-Player Multiplication Match</title>
+  <link rel="stylesheet" href="multiplication_quiz.css">
+</head>
+<body>
+
+<h1>Multiplication Match (4 Players)</h1>
+
+<div id="setup" class="card">
+  <h2>Who will play?</h2>
+  <p id="orderDisplay">Order: </p>
+
+
+  <p style="font-size:13px;color:#4b5563;">
+    Points: 100 base per correct + speed &amp; streak bonuses. Fastest and most accurate wins! 🔥
+  </p>
+
+  <p id="currentPlayerDisplay"></p>
+  <button id="startBtn">GO</button>
+</div>
+
+<div id="game" class="card hidden">
+  <h2 id="gameTitle">Current round</h2>
+  <div id="finishSummary" class="hidden"></div>
+
+  <div id="scoreboard"></div>
+
+  <p id="readyText" class="hidden">
+    <strong>Current player:</strong>
+    <span id="currentPlayerName"></span>
+  </p>
+
+  <p id="questionSection" class="hidden">
+    <strong id="questionText" class="fade-in"></strong>
+  </p>
+
+  <div class="timer hidden">
+    Time on this question: <span id="timerDisplay">0.0</span> s
+  </div>
+
+  <div id="choices" class="choices hidden"></div>
+
+  <p id="feedback" class="hidden"></p>
+  <p id="currentTurnDisplay" class="hidden"></p>
+
+  <button id="proceedBtn" class="hidden">GO</button>
+</div>
+
+<div id="results" class="card hidden">
+  <h2>Match Results</h2>
+  <div id="winnerBanner"></div>
+  <div class="players-summary" id="resultsTable"></div>
+
+  <button id="showLeaderboardBtn">All-time leaderboard (this device)</button>
+  <button onclick="location.reload()">Play again</button>
+</div>
+
+<div id="leaderboard" class="card hidden">
+  <h2>All-time leaderboard</h2>
+  <div id="historyList"></div>
+  <button onclick="document.getElementById('leaderboard').classList.add('hidden')">
+    Close
+  </button>
+</div>
+
+<script>
+  // ========= ADMIN CONFIG =========
+  const GAME_CONFIG = {
+    // Edit players here
+    players: [
+      { name: "Nur Adiva" },
+      { name: "Nur Ayaana" },
+      { name: "Nur Azim" },
+      { name: "Nur Auliya" }
+    ],
+    // Times tables for first factor
+    baseTables: [4],      // start with 3-times table only
+    otherMin: 1,
+    otherMax: 12,
+    defaultQuestionsPerPlayer: 5,
+    historyLimit: 10,
+    showLiveTimer: true,
+    autoAdvanceDelayMs: 1600 // after feedback
+  };
+  // ===========================================
+
+  const setupDiv = document.getElementById('setup');
+  const gameDiv = document.getElementById('game');
+  const resultsDiv = document.getElementById('results');
+  const leaderboardDiv = document.getElementById('leaderboard');
+  
+  const startBtn = document.getElementById('startBtn');
+
+  const scoreboardEl = document.getElementById('scoreboard');
+  const currentPlayerNameEl = document.getElementById('currentPlayerName');
+  const questionTextEl = document.getElementById('questionText');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const choicesDiv = document.getElementById('choices');
+  const feedbackEl = document.getElementById('feedback');
+  const proceedBtn = document.getElementById('proceedBtn');
+
+  const winnerBannerEl = document.getElementById('winnerBanner');
+  const resultsTable = document.getElementById('resultsTable');
+  const showLeaderboardBtn = document.getElementById('showLeaderboardBtn');
+  const historyList = document.getElementById('historyList');
+
+  let players = [];
+  let qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+  let currentPlayerIndex = 0;
+  let questionStartTime = null;
+  let timerInterval = null;
+  let matchId = null; // simple random id per session
+
+  // ==== Audio for competition vibes ====
+  let audioCtx = null;
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+  }
+  function playBeepCorrect() {
+    ensureAudioContext();
+    if (!audioCtx) return;
+    const duration = 0.18;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 880;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.01);
+    gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration + 0.02);
+  }
+  function playBeepWrong() {
+    ensureAudioContext();
+    if (!audioCtx) return;
+    const duration = 0.25;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 220;
+    osc.type = 'square';
+    gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
+    gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration + 0.02);
+  }
+
+  // ==== Utils ====
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function initPlayersFromConfig() {
+    players = (GAME_CONFIG.players || []).map(p => ({
+      name: p.name,
+      score: 0,
+      questionsDone: 0,
+      totalTime: 0,
+      points: 0,       // competitive score
+      correctStreak: 0 // for combo bonus
+    }));
+  }
+
+  function everyoneDone() {
+    return players.every(p => p.questionsDone >= qPerPlayer);
+  }
+
+  function getNextPlayerIndex(startAt) {
+    const total = players.length;
+    for (let offset = 0; offset < total; offset++) {
+      const idx = (startAt + offset) % total;
+      if (players[idx].questionsDone < qPerPlayer) return idx;
+    }
+    return null;
+  }
+
+  function startTimer() {
+    if (!GAME_CONFIG.showLiveTimer) {
+      timerDisplay.textContent = "–";
+    } else {
+      timerDisplay.textContent = "0.0";
+    }
+    questionStartTime = performance.now();
+    if (timerInterval) clearInterval(timerInterval);
+    if (GAME_CONFIG.showLiveTimer) {
+      timerInterval = setInterval(() => {
+        const elapsed = (performance.now() - questionStartTime) / 1000;
+        timerDisplay.textContent = elapsed.toFixed(1);
+      }, 100);
+    }
+  }
+
+  function stopTimer() {
+    if (!questionStartTime) return 0;
+    const elapsed = (performance.now() - questionStartTime) / 1000;
+    clearInterval(timerInterval);
+    timerInterval = null;
+    questionStartTime = null;
+    return elapsed;
+  }
+
+  // Generate a multiplication question using admin config.
+  function generateQuestion() {
+    const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+      ? GAME_CONFIG.baseTables
+      : [2];
+    const a = baseList[Math.floor(Math.random() * baseList.length)];
+    const bMin = GAME_CONFIG.otherMin ?? 1;
+    const bMax = GAME_CONFIG.otherMax ?? 12;
+    const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+
+    const correct = a * b;
+    const choices = new Set([correct]);
+    while (choices.size < 4) {
+      let offset = Math.floor(Math.random() * 7) - 3; // -3..3
+      if (offset === 0) offset = 4;
+      const cand = correct + offset * a;
+      if (cand > 0) choices.add(cand);
+    }
+    return { a, b, correct, options: shuffle([...choices]) };
+  }
+
+  function showPlayerReady() {
+    const player = players[currentPlayerIndex];
+    document.getElementById('gameTitle').textContent = `${player.name}'s Turn Now`;
+    document.getElementById('currentTurnDisplay').textContent = `${player.name}'s Turn Now`;
+    document.getElementById('currentTurnDisplay').classList.remove('hidden');
+    document.getElementById('readyText').classList.add('hidden');
+    document.getElementById('questionSection').classList.add('hidden');
+    document.querySelector('.timer').classList.add('hidden');
+    choicesDiv.classList.add('hidden');
+    feedbackEl.classList.add('hidden');
+    proceedBtn.classList.remove('hidden');
+  }
+
+  function renderScoreboard() {
+    // Sort by points desc, then totalTime asc
+    const sorted = [...players].sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      return a.totalTime - b.totalTime;
+    });
+
+    // Find the current player: the one with smallest index among not finished
+    const notFinished = players.filter(p => p.questionsDone < qPerPlayer);
+    const currentPlayer = notFinished.length > 0 ? notFinished.reduce((min, p) => players.indexOf(p) < players.indexOf(min) ? p : min) : null;
+
+    scoreboardEl.innerHTML = "";
+    sorted.forEach((p, index) => {
+      const rank = index + 1;
+      const div = document.createElement('div');
+      div.className = "sb-player";
+      if (currentPlayer && p.name === currentPlayer.name) {
+        div.classList.add('sb-player-current');
+      }
+
+      const nameEl = document.createElement('div');
+      nameEl.className = "sb-name";
+      nameEl.innerHTML = `<span>${p.name}</span> <span class="sb-rank-badge">#${rank}</span>`;
+
+      const ptsEl = document.createElement('div');
+      ptsEl.className = "sb-points";
+      ptsEl.textContent = `${p.points} pts`;
+
+      const metaEl = document.createElement('div');
+      metaEl.className = "sb-meta";
+      const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
+      metaEl.textContent = `Correct: ${p.score}/${p.questionsDone} • Avg time: ${avg}s`;
+
+      div.appendChild(nameEl);
+      div.appendChild(ptsEl);
+      div.appendChild(metaEl);
+
+      scoreboardEl.appendChild(div);
+    });
+  }
+
+  function showQuestion() {
+    const player = players[currentPlayerIndex];
+
+    if (player.questionsDone >= qPerPlayer) {
+      document.getElementById('finishSummary').innerHTML = `
+        <p>${player.name} finished all questions!</p>
+        <p>Points: ${player.points}</p>
+        <p>Correct: ${player.score}/${qPerPlayer}</p>
+        <p>Avg time: ${(player.totalTime / qPerPlayer).toFixed(2)}s</p>
+      `;
+      document.getElementById('finishSummary').classList.remove('hidden');
+      document.getElementById('currentTurnDisplay').textContent = `Next: ${players[(currentPlayerIndex + 1) % players.length].name}'s Turn Now`;
+      document.getElementById('currentTurnDisplay').classList.remove('hidden');
+      proceedBtn.classList.remove('hidden');
+      document.getElementById('questionSection').classList.add('hidden');
+      document.querySelector('.timer').classList.add('hidden');
+      choicesDiv.classList.add('hidden');
+      feedbackEl.classList.add('hidden');
+      return;
+    }
+
+    renderScoreboard();
+
+    const current = players[currentPlayerIndex];
+
+    document.getElementById('gameTitle').textContent = 'Question';
+    document.getElementById('currentTurnDisplay').classList.add('hidden');
+    document.getElementById('readyText').classList.add('hidden');
+    document.getElementById('questionSection').classList.remove('hidden');
+    if (GAME_CONFIG.showLiveTimer) {
+      document.querySelector('.timer').classList.remove('hidden');
+    }
+    choicesDiv.classList.remove('hidden');
+    feedbackEl.classList.remove('hidden');
+    proceedBtn.classList.add('hidden');
+
+    const q = generateQuestion();
+    questionTextEl.textContent = `${q.a} × ${q.b} = ?`;
+    questionTextEl.classList.remove('fade-in');
+    void questionTextEl.offsetWidth;
+    questionTextEl.classList.add('fade-in');
+
+    choicesDiv.innerHTML = "";
+    feedbackEl.textContent = "";
+    gameDiv.classList.remove('correct-flash', 'wrong-shake');
+
+    q.options.forEach(val => {
+      const btn = document.createElement('button');
+      btn.textContent = val;
+      btn.onclick = () => {
+        const timeTaken = stopTimer();
+        handleAnswer(current, val, q.correct, timeTaken);
+      };
+      choicesDiv.appendChild(btn);
+    });
+
+    startTimer();
+  }
+
+  function handleAnswer(player, chosen, correct, timeTaken) {
+    const buttons = choicesDiv.querySelectorAll('button');
+    buttons.forEach(b => b.disabled = true);
+
+    player.questionsDone += 1;
+    player.totalTime += timeTaken;
+
+    let basePoints = 0;
+    let speedBonus = 0;
+    let streakBonus = 0;
+
+    if (chosen === correct) {
+      player.score += 1;
+      player.correctStreak += 1;
+
+      basePoints = 100;
+      // speed bonus: up to 50 pts, fade to 0 by ~10s
+      speedBonus = Math.max(0, Math.round(50 - timeTaken * 5));
+      if (player.correctStreak >= 2) {
+        streakBonus = player.correctStreak * 10; // grows with streak
+      }
+      const totalGain = basePoints + speedBonus + streakBonus;
+      player.points += totalGain;
+
+      feedbackEl.textContent =
+        `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak)`;
+      feedbackEl.style.color = "#16a34a";
+
+      gameDiv.classList.remove('correct-flash');
+      void gameDiv.offsetWidth;
+      gameDiv.classList.add('correct-flash');
+      playBeepCorrect();
+    } else {
+      // wrong answer
+      player.correctStreak = 0;
+      feedbackEl.textContent =
+        `❌ Close! Correct answer: ${correct} (0 pts this time)`;
+      feedbackEl.style.color = "#dc2626";
+
+      gameDiv.classList.remove('wrong-shake');
+      void gameDiv.offsetWidth;
+      gameDiv.classList.add('wrong-shake');
+      playBeepWrong();
+    }
+
+    renderScoreboard();
+
+    saveGameState();
+
+    // auto-advance after short delay
+    setTimeout(() => {
+      showQuestion();
+    }, GAME_CONFIG.autoAdvanceDelayMs);
+  }
+
+  function endGame() {
+    gameDiv.classList.add('hidden');
+    resultsDiv.classList.remove('hidden');
+
+    clearGameState();
+
+    // sort players by points desc
+    const ranked = [...players].sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      return a.totalTime - b.totalTime;
+    });
+
+    const champion = ranked[0];
+    winnerBannerEl.innerHTML =
+      `👑 <span>${champion.name}</span> is the champion! (${champion.points} pts)`;
+
+    let html = `
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Pts</th>
+            <th>Correct</th>
+            <th>Questions</th>
+            <th>Avg time (s)</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+    ranked.forEach((p, idx) => {
+      const avg = p.questionsDone
+        ? (p.totalTime / p.questionsDone).toFixed(2)
+        : "-";
+      html += `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${p.name}</td>
+          <td>${p.points}</td>
+          <td>${p.score}</td>
+          <td>${p.questionsDone}</td>
+          <td>${avg}</td>
+        </tr>
+      `;
+    });
+    html += "</tbody></table>";
+    resultsTable.innerHTML = html;
+
+    saveSessionToHistory(ranked);
+  }
+
+  // ======= History / leaderboard in localStorage =======
+  const HISTORY_KEY = "multQuizCompetitiveHistoryV1";
+
+  function saveGameState() {
+    const gameState = {
+      currentPlayerIndex,
+      qPerPlayer,
+      matchId,
+      players: players.map(p => ({
+        name: p.name,
+        score: p.score,
+        questionsDone: p.questionsDone,
+        totalTime: p.totalTime,
+        points: p.points,
+        correctStreak: p.correctStreak
+      }))
+    };
+    localStorage.setItem('currentGame', JSON.stringify(gameState));
+  }
+
+  function loadGameState() {
+    try {
+      const saved = localStorage.getItem('currentGame');
+      if (saved) {
+        const gameState = JSON.parse(saved);
+        currentPlayerIndex = gameState.currentPlayerIndex;
+        qPerPlayer = gameState.qPerPlayer;
+        matchId = gameState.matchId;
+        players = gameState.players;
+        return true;
+      }
+    } catch (e) {
+      console.error('Failed to load game state', e);
+    }
+    return false;
+  }
+
+  function clearGameState() {
+    localStorage.removeItem('currentGame');
+  }
+
+  function saveSessionToHistory(rankedPlayers) {
+    const now = new Date();
+    matchId = matchId || Math.random().toString(36).slice(2, 10);
+
+    const session = {
+      id: matchId,
+      timestamp: now.toISOString(),
+      players: rankedPlayers.map(p => ({
+        name: p.name,
+        points: p.points,
+        score: p.score,
+        questionsDone: p.questionsDone,
+        totalTime: p.totalTime
+      })),
+      config: {
+        baseTables: GAME_CONFIG.baseTables,
+        otherMin: GAME_CONFIG.otherMin,
+        otherMax: GAME_CONFIG.otherMax,
+        qPerPlayer
+      }
+    };
+
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    } catch (e) {
+      history = [];
+    }
+    history.push(session);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  }
+
+  function loadLeaderboard() {
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    } catch (e) {
+      history = [];
+    }
+
+    const totals = {};
+    history.forEach(session => {
+      session.players.forEach(p => {
+        if (!totals[p.name]) {
+          totals[p.name] = {
+            name: p.name,
+            totalPoints: 0,
+            sessions: 0
+          };
+        }
+        totals[p.name].totalPoints += p.points;
+        totals[p.name].sessions += 1;
+      });
+    });
+
+    const list = Object.values(totals).sort((a, b) => b.totalPoints - a.totalPoints);
+
+    historyList.innerHTML = "";
+    if (list.length === 0) {
+      historyList.innerHTML = "<p>No data yet.</p>";
+      return;
+    }
+
+    list.forEach((entry, index) => {
+      const div = document.createElement('div');
+      div.className = "history-item";
+      div.innerHTML =
+        `<strong>#${index + 1} ${entry.name}</strong> – ${entry.totalPoints} pts (from ${entry.sessions} matches)`;
+      historyList.appendChild(div);
+    });
+  }
+
+  // ====== Init ======
+  (function init() {
+    document.getElementById('orderDisplay').textContent = "Order: " + GAME_CONFIG.players.map(p => p.name).join(" → ");
+    const currentPlayerDisplay = document.getElementById('currentPlayerDisplay');
+    currentPlayerDisplay.textContent = "Current player: " + GAME_CONFIG.players[0].name;
+
+    // Check for saved game
+    if (loadGameState()) {
+      startBtn.textContent = "Resume Game";
+      // Add new game button
+      const newGameBtn = document.createElement('button');
+      newGameBtn.textContent = "New Game";
+      newGameBtn.style.marginLeft = '10px';
+      newGameBtn.addEventListener('click', () => {
+        clearGameState();
+        startBtn.textContent = "GO";
+        newGameBtn.remove();
+        // Reload or reset
+        location.reload();
+      });
+      startBtn.parentNode.appendChild(newGameBtn);
+    } else {
+      startBtn.textContent = "GO";
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (loadGameState()) {
+        // Resume game
+        setupDiv.classList.add('hidden');
+        gameDiv.classList.remove('hidden');
+        showPlayerReady();
+      } else {
+        // New game
+        initPlayersFromConfig();
+        qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+
+        if (players.length === 0) {
+          alert("No players defined in config.");
+          return;
+        }
+
+        setupDiv.classList.add('hidden');
+        gameDiv.classList.remove('hidden');
+        currentPlayerIndex = 0;
+        matchId = null;
+        showQuestion();
+      }
+    });
+
+    showLeaderboardBtn.addEventListener('click', () => {
+      loadLeaderboard();
+      leaderboardDiv.classList.remove('hidden');
+    });
+  })();
+
+  startBtn.addEventListener('click', () => {
+    if (loadGameState()) {
+      // Resume game
+      setupDiv.classList.add('hidden');
+      gameDiv.classList.remove('hidden');
+      showPlayerReady();
+    } else {
+      // New game
+      initPlayersFromConfig();
+      qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+
+      if (players.length === 0) {
+        alert("No players defined in config.");
+        return;
+      }
+
+      setupDiv.classList.add('hidden');
+      gameDiv.classList.remove('hidden');
+      currentPlayerIndex = 0;
+      matchId = null;
+      showQuestion();
+    }
+  });
+
+  proceedBtn.addEventListener('click', () => {
+    if (!document.getElementById('finishSummary').classList.contains('hidden')) {
+      document.getElementById('finishSummary').classList.add('hidden');
+      document.getElementById('scoreboard').classList.remove('hidden');
+      document.getElementById('currentTurnDisplay').classList.add('hidden');
+      currentPlayerIndex++;
+      if (currentPlayerIndex >= players.length) {
+        endGame();
+        return;
+      }
+      showPlayerReady();
+    } else {
+      showQuestion();
+    }
+  });
+</script>
+
+</body>
+</html>

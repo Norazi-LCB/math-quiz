@@ -1,0 +1,16 @@
+{
+  "players": [
+    { "name": "Adik Aqil" },
+    { "name": "Aafiya" },
+    { "name": "Auliya" },
+    { "name": "Papa" }
+  ],
+  "baseTables": [2],
+  "otherMin": 1,
+  "otherMax": 12,
+  "defaultQuestionsPerPlayer": 5,
+  "historyLimit": 10,
+  "numChoices": 5,
+  "autoAdvance": true,
+  "showLiveTimer": true
+}

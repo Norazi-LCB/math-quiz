@@ -1,0 +1,186 @@
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #eef2ff;
+}
+h1, h2, h3 {
+  text-align: center;
+}
+.card {
+  background: white;
+  padding: 16px;
+  border-radius: 14px;
+  box-shadow: 0 4px 10px rgba(15,23,42,0.12);
+  margin-bottom: 16px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15,23,42,0.18);
+}
+label { display: block; margin: 6px 0; }
+input[type="number"] {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5f5;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+button {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: #4f46e5;
+  color: white;
+  cursor: pointer;
+  margin: 4px;
+  font-size: 14px;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.2s;
+  box-shadow: 0 2px 4px rgba(15,23,42,0.2);
+}
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(15,23,42,0.3);
+  background: #4338ca;
+}
+button:disabled {
+  background: #cbd5f5;
+  cursor: default;
+  box-shadow: none;
+}
+.hidden { display: none; }
+
+/* Scoreboard */
+#scoreboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sb-player {
+  flex: 1 1 45%;
+  min-width: 150px;
+  background: #eef2ff;
+  border-radius: 12px;
+  padding: 8px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: relative;
+}
+.sb-player-current {
+  border: 2px solid #facc15;
+  box-shadow: 0 0 0 2px rgba(250,204,21,0.3);
+}
+.sb-name {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-rank-badge {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+.sb-points {
+  font-weight: 600;
+  color: #4f46e5;
+}
+.sb-meta {
+  font-size: 11px;
+  color: #4b5563;
+}
+
+/* Question + choices */
+#questionText {
+  font-size: 24px;
+  margin: 10px 0;
+}
+.choices button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.timer {
+  font-weight: 600;
+  color: #16a34a;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #e0f2fe;
+  color: #0369a1;
+  margin-left: 6px;
+}
+#feedback {
+  min-height: 1.6em;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+/* Animations */
+.fade-in {
+  animation: fadeIn 0.35s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.correct-flash {
+  animation: correctFlash 0.4s ease-out;
+}
+@keyframes correctFlash {
+  0%   { background-color: #bbf7d0; }
+  100% { background-color: white; }
+}
+.wrong-shake {
+  animation: wrongShake 0.35s ease;
+}
+@keyframes wrongShake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+/* Results & leaderboard */
+.players-summary table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.players-summary th, .players-summary td {
+  border: 1px solid #e5e7eb;
+  padding: 6px;
+  text-align: center;
+}
+#winnerBanner {
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 10px;
+}
+#winnerBanner span {
+  color: #f97316;
+}
+#historyList {
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.history-item {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 6px 0;
+}
