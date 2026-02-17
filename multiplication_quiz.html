@@ -18,6 +18,7 @@
       <h2>Game Mode</h2>
       <div id="modeSelection" class="mode-selection">
         <button class="mode-btn active" data-mode="MULT">✖ Multiply</button>
+        <button class="mode-btn" data-mode="MISSING">🔍 Missing Number</button>
         <button class="mode-btn" data-mode="MIXED">➕➖➗ Mixed</button>
       </div>
       <h2>Who will play?</h2>
@@ -317,6 +318,32 @@
           mode = types[Math.floor(Math.random() * types.length)];
         }
 
+        if (mode === "MISSING") {
+          const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+            ? GAME_CONFIG.baseTables : [2];
+          const a = baseList[Math.floor(Math.random() * baseList.length)];
+          const bMin = GAME_CONFIG.otherMin ?? 1;
+          const bMax = GAME_CONFIG.otherMax ?? 12;
+          const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+          const product = a * b;
+
+          // Randomly hide either the first or second factor
+          const hideFirst = Math.random() < 0.5;
+          const correct = hideFirst ? a : b;
+          const questionText = hideFirst
+            ? `___ × ${b} = ${product}`
+            : `${a} × ___ = ${product}`;
+
+          const choices = new Set([correct]);
+          while (choices.size < 4) {
+            let offset = Math.floor(Math.random() * 7) - 3;
+            if (offset === 0) offset = 4;
+            const cand = correct + offset;
+            if (cand > 0) choices.add(cand);
+          }
+          return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq', questionText };
+        }
+
         if (mode === "ADD") {
           // Addition: 2 digits + 2 digits (max ~99+99)
           const a = Math.floor(Math.random() * 90) + 10; // 10..99
@@ -461,7 +488,7 @@
         proceedBtn.classList.add('hidden');
 
         const q = generateQuestion();
-        questionTextEl.textContent = `${q.a} ${q.operator} ${q.b} = ?`;
+        questionTextEl.textContent = q.questionText || `${q.a} ${q.operator} ${q.b} = ?`;
         questionTextEl.classList.remove('fade-in');
         void questionTextEl.offsetWidth;
         questionTextEl.classList.add('fade-in');
