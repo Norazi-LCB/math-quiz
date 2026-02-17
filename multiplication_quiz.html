@@ -15,6 +15,11 @@
     <h1>Multiplication Match (4 Players)</h1>
 
     <div id="setup" class="card">
+      <h2>Game Mode</h2>
+      <div id="modeSelection" class="mode-selection">
+        <button class="mode-btn active" data-mode="MULT">✖ Multiply</button>
+        <button class="mode-btn" data-mode="MIXED">➕➖➗ Mixed</button>
+      </div>
       <h2>Who will play?</h2>
       <p id="orderDisplay">Order: </p>
 
@@ -49,6 +54,11 @@
       </div>
 
       <div id="choices" class="choices hidden"></div>
+
+      <div id="inputArea" class="hidden">
+        <input type="number" id="answerInput" placeholder="?" inputmode="numeric" />
+        <button id="submitAnswerBtn">Submit</button>
+      </div>
 
       <p id="feedback" class="hidden"></p>
       <p id="currentTurnDisplay" class="hidden"></p>
@@ -163,7 +173,7 @@
 
         // Times tables for first factor
         // Times tables for first factor
-        baseTables: [2,3,4,5,6,7,8,9,10,11,12],
+        baseTables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         otherMin: 1,
         otherMax: 12,
         defaultQuestionsPerPlayer: 7,
@@ -199,6 +209,8 @@
       let questionStartTime = null;
       let timerInterval = null;
       let matchId = null; // simple random id per session
+
+      let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV"
 
       // ==== Audio for competition vibes ====
       let audioCtx = null;
@@ -297,8 +309,46 @@
         return elapsed;
       }
 
-      // Generate a multiplication question using admin config.
+      // Generate a math question based on currentMode
       function generateQuestion() {
+        let mode = currentMode;
+        if (mode === "MIXED") {
+          const types = ["ADD", "SUB", "DIV"];
+          mode = types[Math.floor(Math.random() * types.length)];
+        }
+
+        if (mode === "ADD") {
+          // Addition: 2 digits + 2 digits (max ~99+99)
+          const a = Math.floor(Math.random() * 90) + 10; // 10..99
+          const b = Math.floor(Math.random() * 90) + 10; // 10..99
+          return { a, b, correct: a + b, operator: '+', type: 'input' };
+        }
+        else if (mode === "SUB") {
+          // Subtraction: a (max 100), b < a. result > 0.
+          const a = Math.floor(Math.random() * 98) + 3; // 3..100
+          const b = Math.floor(Math.random() * (a - 2)) + 1; // 1..a-1
+          return { a, b, correct: a - b, operator: '−', type: 'input' };
+        }
+        else if (mode === "DIV") {
+          // Division: Inverse multiplication
+          const ans = Math.floor(Math.random() * 11) + 2; // 2..12
+          const factor = Math.floor(Math.random() * 11) + 2; // 2..12
+          const a = ans * factor; // Big number
+          const b = factor;
+
+          // Distractors
+          const correct = ans;
+          const choices = new Set([correct]);
+          while (choices.size < 4) {
+            let offset = Math.floor(Math.random() * 5) - 2;
+            if (offset === 0) offset = 3;
+            const val = correct + offset;
+            if (val > 0) choices.add(val);
+          }
+          return { a, b, correct, operator: '÷', options: shuffle([...choices]), type: 'mcq' };
+        }
+
+        // MULT (Default)
         const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
           ? GAME_CONFIG.baseTables
           : [2];
@@ -315,7 +365,7 @@
           const cand = correct + offset * a;
           if (cand > 0) choices.add(cand);
         }
-        return { a, b, correct, options: shuffle([...choices]) };
+        return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq' };
       }
 
       function showPlayerReady() {
@@ -327,6 +377,7 @@
         document.getElementById('questionSection').classList.add('hidden');
         document.querySelector('.timer').classList.add('hidden');
         choicesDiv.classList.add('hidden');
+        document.getElementById('inputArea').classList.add('hidden');
         feedbackEl.classList.add('hidden');
         proceedBtn.classList.remove('hidden');
       }
@@ -389,6 +440,7 @@
           document.getElementById('questionSection').classList.add('hidden');
           document.querySelector('.timer').classList.add('hidden');
           choicesDiv.classList.add('hidden');
+          document.getElementById('inputArea').classList.add('hidden');
           feedbackEl.classList.add('hidden');
           return;
         }
@@ -404,12 +456,12 @@
         if (GAME_CONFIG.showLiveTimer) {
           document.querySelector('.timer').classList.remove('hidden');
         }
-        choicesDiv.classList.remove('hidden');
+
         feedbackEl.classList.remove('hidden');
         proceedBtn.classList.add('hidden');
 
         const q = generateQuestion();
-        questionTextEl.textContent = `${q.a} × ${q.b} = ?`;
+        questionTextEl.textContent = `${q.a} ${q.operator} ${q.b} = ?`;
         questionTextEl.classList.remove('fade-in');
         void questionTextEl.offsetWidth;
         questionTextEl.classList.add('fade-in');
@@ -418,22 +470,57 @@
         feedbackEl.textContent = "";
         gameDiv.classList.remove('correct-flash', 'wrong-shake');
 
-        q.options.forEach(val => {
-          const btn = document.createElement('button');
-          btn.textContent = val;
-          btn.onclick = () => {
+        // Setup UI based on type
+        if (q.type === 'mcq') {
+          choicesDiv.classList.remove('hidden');
+          document.getElementById('inputArea').classList.add('hidden');
+
+          q.options.forEach(val => {
+            const btn = document.createElement('button');
+            btn.textContent = val;
+            btn.onclick = () => {
+              const timeTaken = stopTimer();
+              handleAnswer(current, val, q.correct, timeTaken);
+            };
+            choicesDiv.appendChild(btn);
+          });
+        } else {
+          // Input mode
+          choicesDiv.classList.add('hidden');
+          const inputArea = document.getElementById('inputArea');
+          inputArea.classList.remove('hidden');
+
+          const input = document.getElementById('answerInput');
+          input.value = "";
+          input.focus();
+
+          // Define handler for this question
+          const submitHandler = () => {
+            const val = parseInt(input.value);
+            if (isNaN(val)) return; // ignore empty
             const timeTaken = stopTimer();
             handleAnswer(current, val, q.correct, timeTaken);
+
+            // cleanup
+            document.getElementById('submitAnswerBtn').onclick = null;
+            input.onkeydown = null;
           };
-          choicesDiv.appendChild(btn);
-        });
+
+          document.getElementById('submitAnswerBtn').onclick = submitHandler;
+          input.onkeydown = (e) => {
+            if (e.key === "Enter") submitHandler();
+          };
+        }
 
         startTimer();
       }
 
       function handleAnswer(player, chosen, correct, timeTaken) {
+        // Disable controls
         const buttons = choicesDiv.querySelectorAll('button');
         buttons.forEach(b => b.disabled = true);
+        document.getElementById('submitAnswerBtn').disabled = true;
+        document.getElementById('answerInput').disabled = true;
 
         player.questionsDone += 1;
         player.totalTime += timeTaken;
@@ -482,6 +569,8 @@
 
         // auto-advance after short delay
         setTimeout(() => {
+          document.getElementById('submitAnswerBtn').disabled = false;
+          document.getElementById('answerInput').disabled = false;
           showQuestion();
         }, GAME_CONFIG.autoAdvanceDelayMs);
       }
@@ -542,9 +631,11 @@
 
       function saveGameState() {
         const gameState = {
+          currentMode, // Save current mode
           currentPlayerIndex,
           qPerPlayer,
           matchId,
+          // ...
           players: players.map(p => ({
             name: p.name,
             score: p.score,
@@ -562,6 +653,7 @@
           const saved = localStorage.getItem('currentGame');
           if (saved) {
             const gameState = JSON.parse(saved);
+            currentMode = gameState.currentMode || "MULT"; // Load mode
             currentPlayerIndex = gameState.currentPlayerIndex;
             qPerPlayer = gameState.qPerPlayer;
             matchId = gameState.matchId;
@@ -702,6 +794,16 @@
         showLeaderboardBtn.addEventListener('click', () => {
           loadLeaderboard();
           leaderboardDiv.classList.remove('hidden');
+        });
+
+        // Mode listeners
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            // Only allow changing mode if not resuming (?) - actually setup is only visible correctly at start
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentMode = btn.dataset.mode;
+          });
         });
       })();
 

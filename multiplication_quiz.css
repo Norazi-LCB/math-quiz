@@ -661,3 +661,65 @@ tr:hover td {
   text-align: center;
   color: var(--text-muted);
 }
+
+/* Mode Selection */
+.mode-selection {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.mode-btn {
+  background: #e2e8f0;
+  color: var(--text-muted);
+  font-size: 1rem;
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  border: 2px solid transparent;
+}
+
+.mode-btn.active {
+  background: var(--primary-color);
+  color: white;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+}
+
+.mode-btn:hover:not(.active) {
+  background: #cbd5e1;
+  transform: translateY(-2px);
+}
+
+/* Input Area */
+#inputArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 1.5rem;
+}
+
+#answerInput {
+  font-size: 2.5rem;
+  padding: 10px;
+  width: 150px;
+  text-align: center;
+  border: 3px solid var(--primary-color);
+  border-radius: var(--radius-lg);
+  font-family: var(--font-family);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+#answerInput:focus {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2);
+}
+
+#submitAnswerBtn {
+  font-size: 1.5rem;
+  padding: 12px 32px;
+}
