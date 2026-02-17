@@ -319,29 +319,60 @@
         }
 
         if (mode === "MISSING") {
-          const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
-            ? GAME_CONFIG.baseTables : [2];
-          const a = baseList[Math.floor(Math.random() * baseList.length)];
-          const bMin = GAME_CONFIG.otherMin ?? 1;
-          const bMax = GAME_CONFIG.otherMax ?? 12;
-          const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
-          const product = a * b;
+          const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
+          const missingMode = missingTypes[Math.floor(Math.random() * missingTypes.length)];
 
-          // Randomly hide either the first or second factor
-          const hideFirst = Math.random() < 0.5;
-          const correct = hideFirst ? a : b;
-          const questionText = hideFirst
-            ? `___ × ${b} = ${product}`
-            : `${a} × ___ = ${product}`;
+          let correct, questionText, distractorRange;
+
+          if (missingMode === "MULT") {
+            const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+              ? GAME_CONFIG.baseTables : [2];
+            const a = baseList[Math.floor(Math.random() * baseList.length)];
+            const bMin = GAME_CONFIG.otherMin ?? 1;
+            const bMax = GAME_CONFIG.otherMax ?? 12;
+            const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+            const product = a * b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ × ${b} = ${product}` : `${a} × ___ = ${product}`;
+            distractorRange = 4;
+          } else if (missingMode === "ADD") {
+            // a + b = sum, hide either a or b
+            const a = Math.floor(Math.random() * 50) + 5;  // 5..54
+            const b = Math.floor(Math.random() * 50) + 5;  // 5..54
+            const sum = a + b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ + ${b} = ${sum}` : `${a} + ___ = ${sum}`;
+            distractorRange = 5;
+          } else if (missingMode === "SUB") {
+            // a - b = diff, hide either a or b
+            const diff = Math.floor(Math.random() * 30) + 1; // 1..30
+            const b = Math.floor(Math.random() * 30) + 1;    // 1..30
+            const a = diff + b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ − ${b} = ${diff}` : `${a} − ___ = ${diff}`;
+            distractorRange = 5;
+          } else { // DIV
+            // a ÷ b = quotient, hide either a or quotient
+            const b = Math.floor(Math.random() * 11) + 2;       // 2..12
+            const quotient = Math.floor(Math.random() * 11) + 2; // 2..12
+            const a = b * quotient;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : quotient;
+            questionText = hideFirst ? `___ ÷ ${b} = ${quotient}` : `${a} ÷ ${b} = ___`;
+            distractorRange = 4;
+          }
 
           const choices = new Set([correct]);
           while (choices.size < 4) {
-            let offset = Math.floor(Math.random() * 7) - 3;
-            if (offset === 0) offset = 4;
+            let offset = Math.floor(Math.random() * (distractorRange * 2 + 1)) - distractorRange;
+            if (offset === 0) offset = distractorRange + 1;
             const cand = correct + offset;
             if (cand > 0) choices.add(cand);
           }
-          return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq', questionText };
+          return { correct, options: shuffle([...choices]), type: 'mcq', questionText };
         }
 
         if (mode === "ADD") {
