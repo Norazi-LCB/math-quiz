@@ -854,13 +854,22 @@
           leaderboardDiv.classList.remove('hidden');
         });
 
+        // Restore saved mode
+        const savedMode = localStorage.getItem('selectedMode');
+        if (savedMode) {
+          currentMode = savedMode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.mode === savedMode);
+          });
+        }
+
         // Mode listeners
         document.querySelectorAll('.mode-btn').forEach(btn => {
           btn.addEventListener('click', () => {
-            // Only allow changing mode if not resuming (?) - actually setup is only visible correctly at start
             document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentMode = btn.dataset.mode;
+            localStorage.setItem('selectedMode', currentMode);
           });
         });
       })();
