@@ -148,6 +148,28 @@
     return { correct: String(correct), options: shuffle(options) };
   }
 
+  function buildFinalFractionStep(rawN, rawD, formattedResult) {
+    const raw = `${rawN}/${rawD}`;
+    const [simplifiedN, simplifiedD] = simplifyFraction(rawN, rawD);
+    const simplified = formatFraction(rawN, rawD);
+
+    if (simplifiedD === 1) {
+      return raw === formattedResult
+        ? `${formattedResult} is already in simplest form.`
+        : `Simplify ${raw} to the whole number ${formattedResult}.`;
+    }
+
+    if (Math.abs(simplifiedN) > simplifiedD) {
+      return raw === simplified
+        ? `Convert ${simplified} to the mixed number ${formattedResult}.`
+        : `Simplify ${raw} to ${simplified}, then convert to the mixed number ${formattedResult}.`;
+    }
+
+    return raw === simplified
+      ? `${formattedResult} is already in simplest form.`
+      : `Simplify ${raw} to ${formattedResult}.`;
+  }
+
   function baseQuestion(subtype, correct, options, questionText, steps, data) {
     return {
       correct,
@@ -173,14 +195,14 @@
       [n1 * d2, d1 * n2],
       [rawN + 1, rawD],
       [rawN, rawD + 1]
-    ]);
+    ], 'mixed');
     return baseQuestion(
       'multiply', result.correct, result.options,
       `${n1}/${d1} × ${n2}/${d2} = ?`,
       [
         `Multiply the numerators: ${n1} × ${n2} = ${rawN}.`,
         `Multiply the denominators: ${d1} × ${d2} = ${rawD}.`,
-        `Simplify ${rawN}/${rawD} to ${result.correct}.`
+        buildFinalFractionStep(rawN, rawD, result.correct)
       ],
       { n1, d1, n2, d2 }
     );
@@ -199,14 +221,14 @@
       [n2 * d1, d2 * n1],
       [rawN + 1, rawD],
       [rawN, rawD + 1]
-    ]);
+    ], 'mixed');
     return baseQuestion(
       'divide', result.correct, result.options,
       `${n1}/${d1} ÷ ${n2}/${d2} = ?`,
       [
         `Keep ${n1}/${d1}, change ÷ to ×, and flip ${n2}/${d2} to ${d2}/${n2}.`,
         `Multiply: ${n1}/${d1} × ${d2}/${n2} = ${rawN}/${rawD}.`,
-        `Simplify ${rawN}/${rawD} to ${result.correct}.`
+        buildFinalFractionStep(rawN, rawD, result.correct)
       ],
       { n1, d1, n2, d2 }
     );
@@ -361,9 +383,9 @@
     const data = question.solutionData;
     switch (question.meta.subtype) {
       case 'multiply':
-        return formatFraction(data.n1 * data.n2, data.d1 * data.d2);
+        return formatMixed(data.n1 * data.n2, data.d1 * data.d2);
       case 'divide':
-        return formatFraction(data.n1 * data.d2, data.d1 * data.n2);
+        return formatMixed(data.n1 * data.d2, data.d1 * data.n2);
       case 'addMixed': {
         const left = data.w1 * data.d1 + data.n1;
         const right = data.w2 * data.d2 + data.n2;
