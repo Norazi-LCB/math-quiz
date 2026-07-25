@@ -4,49 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Multiplication Match (4 Players)</title>
-  <style>
-    *{box-sizing:border-box}
-    html,body{width:100%;height:100%;margin:0;overflow:hidden}
-    body{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%)}
-    #mainQuizFrame{display:block;width:100%;height:100dvh;border:0;background:transparent}
-  </style>
+  <meta http-equiv="refresh" content="0; url=index.html">
 </head>
 <body>
-  <iframe id="mainQuizFrame" title="Math Quiz" src="multiplication_quiz_core.html" allow="autoplay"></iframe>
+  <p>Opening <a href="index.html">Math Quiz</a>…</p>
   <script>
-    'use strict';
-    const frame = document.getElementById('mainQuizFrame');
-
-    function attachAdvancedGoRoute() {
-      const doc = frame.contentDocument || frame.contentWindow.document;
-      if (!doc) throw new Error('Main quiz document is unavailable.');
-
-      const hardButton = doc.querySelector('.level-btn[data-level="HARD"]');
-      const goButton = doc.getElementById('startBtn');
-      if (!hardButton || !goButton) throw new Error('Main quiz controls were not found.');
-
-      hardButton.disabled = false;
-      hardButton.removeAttribute('disabled');
-      hardButton.textContent = 'Hard';
-      hardButton.title = 'Select Hard fractions, then press GO';
-
-      goButton.addEventListener('click', event => {
-        const activeMode = doc.querySelector('.mode-btn.active')?.dataset.mode
-          || localStorage.getItem('selectedMode');
-        const activeLevel = doc.querySelector('.level-btn.active')?.dataset.level
-          || localStorage.getItem('selectedFractionLevel');
-
-        if (activeMode !== 'FRAC' || activeLevel !== 'HARD') return;
-
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        localStorage.setItem('selectedMode', 'FRAC');
-        localStorage.setItem('selectedFractionLevel', 'HARD');
-        window.location.assign('advanced_fraction_quiz.html?from=main');
-      }, true);
-    }
-
-    frame.addEventListener('load', attachAdvancedGoRoute);
+    const target = new URL('index.html', window.location.href);
+    window.location.replace(target.href);
   </script>
 </body>
 </html>

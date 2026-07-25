@@ -278,6 +278,16 @@
 
       const startBtn = document.getElementById('startBtn');
 
+      startBtn.addEventListener('click', event => {
+        if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          localStorage.setItem('selectedMode', 'FRAC');
+          localStorage.setItem('selectedFractionLevel', 'HARD');
+          window.location.assign('advanced_fraction_quiz.html?from=main');
+        }
+      }, true);
+
       const scoreboardEl = document.getElementById('scoreboard');
       const currentPlayerNameEl = document.getElementById('currentPlayerName');
       const questionTextEl = document.getElementById('questionText');

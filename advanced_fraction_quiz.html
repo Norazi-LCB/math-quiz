@@ -146,7 +146,7 @@
 
     const GAME_CONFIG = Object.freeze({
       players: ['Nur Adiva', 'Nur Ayaana', 'Nur Azim', 'Nur Auliya'],
-      questionsPerPlayer: 7,
+      questionsPerPlayer: 5,
       scoreMultiplier: 1.3,
       autoAdvanceDelayMs: 1600
     });
@@ -191,6 +191,44 @@
     let timerId = null;
     let answerLocked = false;
     let matchId = null;
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+    }
+    function playBeepCorrect() {
+      ensureAudioContext();
+      if (!audioCtx) return;
+      const duration = 0.18;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 880;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.01);
+      gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration + 0.02);
+    }
+    function playBeepWrong() {
+      ensureAudioContext();
+      if (!audioCtx) return;
+      const duration = 0.25;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 220;
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
+      gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration + 0.02);
+    }
 
     function escapeHtml(value) {
       return String(value)
@@ -405,6 +443,7 @@
         gameEl.classList.remove('correct-flash');
         void gameEl.offsetWidth;
         gameEl.classList.add('correct-flash');
+        playBeepCorrect();
         saveState();
         renderScoreboard();
         setTimeout(advanceTurn, GAME_CONFIG.autoAdvanceDelayMs);
@@ -414,6 +453,7 @@
         gameEl.classList.remove('wrong-shake');
         void gameEl.offsetWidth;
         gameEl.classList.add('wrong-shake');
+        playBeepWrong();
         saveState();
         renderScoreboard();
         showSolutionModal(currentQuestion);
@@ -422,28 +462,36 @@
 
     function advanceTurn() {
       hideSolutionModal();
-      currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
       saveState();
       showQuestion();
     }
 
     function saveHistory(rankedPlayers) {
-      let history = [];
-      try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
-      catch (error) { history = []; }
-      history.push({
-        id: matchId || Math.random().toString(36).slice(2, 10),
-        timestamp: new Date().toISOString(),
-        level: 'HARD',
+      const now = new Date();
+      matchId = matchId || Math.random().toString(36).slice(2, 10);
+
+      const session = {
+        id: matchId,
+        timestamp: now.toISOString(),
         players: rankedPlayers.map(player => ({
           name: player.name,
           points: player.points,
-          correct: player.correct,
+          score: player.correct,
           questionsDone: player.questionsDone,
           totalTime: player.totalTime
-        }))
-      });
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-20)));
+        })),
+        config: {
+          questionsPerPlayer: GAME_CONFIG.questionsPerPlayer,
+          scoreMultiplier: GAME_CONFIG.scoreMultiplier,
+          level: 'HARD'
+        }
+      };
+
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+      catch (error) { history = []; }
+      history.push(session);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
     }
 
     function endGame() {
@@ -455,13 +503,46 @@
       setupEl.classList.add('hidden');
       historyEl.classList.add('hidden');
       resultsEl.classList.remove('hidden');
-      const ranked = [...players].sort((a, b) => b.points - a.points || a.totalTime - b.totalTime);
-      document.getElementById('winnerBanner').innerHTML = `👑 <span>${escapeHtml(ranked[0].name)}</span> is the champion! (${ranked[0].points} pts)`;
-      const rows = ranked.map((player, index) => {
-        const average = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : '-';
-        return `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${player.points}</td><td>${player.correct}/${player.questionsDone}</td><td>${average}</td></tr>`;
-      }).join('');
-      document.getElementById('resultsTable').innerHTML = `<table><thead><tr><th>Rank</th><th>Player</th><th>Pts</th><th>Correct</th><th>Avg time</th></tr></thead><tbody>${rows}</tbody></table>`;
+
+      const ranked = [...players].sort((a, b) => {
+        if (b.points !== a.points) return b.points - a.points;
+        return a.totalTime - b.totalTime;
+      });
+
+      const champion = ranked[0];
+      document.getElementById('winnerBanner').innerHTML = `👑 <span>${escapeHtml(champion.name)}</span> is the champion! (${champion.points} pts)`;
+
+      let html = `
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th>Pts</th>
+              <th>Correct</th>
+              <th>Questions</th>
+              <th>Avg time (s)</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      ranked.forEach((player, index) => {
+        const avg = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
+        html += `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(player.name)}</td>
+            <td>${player.points}</td>
+            <td>${player.correct}</td>
+            <td>${player.questionsDone}</td>
+            <td>${avg}</td>
+          </tr>
+        `;
+      });
+
+      html += "</tbody></table>";
+      document.getElementById('resultsTable').innerHTML = html;
       saveHistory(ranked);
     }
 
