@@ -5,7 +5,10 @@ on:
   push:
     branches:
       - master
-      - agent/fix-advanced-fraction-solution-modal
+
+concurrency:
+  group: playwright-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
