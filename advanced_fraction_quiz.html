@@ -18,125 +18,41 @@
     .history-card{padding:.8rem;border:1px solid #e2e8f0;border-radius:12px;margin:.55rem 0;text-align:left}
     .hidden{display:none!important}
 
-    /* Match the Medium-level chalkboard solution treatment. */
-    .sol-modal-overlay{
-      position:fixed;
-      inset:0;
-      z-index:1000;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      padding:1rem;
-      background:rgba(0,0,0,.78);
-      overscroll-behavior:contain;
-    }
+    /* Keyboard working pad */
+    .working-pad{margin:.55rem 0 .2rem;text-align:center}
+    .working-pad-toggle{padding:8px 16px;font-size:.82rem;letter-spacing:.02em;text-transform:none;background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;box-shadow:none}
+    .working-pad-panel{margin-top:.55rem;padding:.7rem;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;text-align:left}
+    .working-pad-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem;margin-bottom:.45rem}
+    .working-pad-title{font-size:.78rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#475569}
+    .working-pad-clear{padding:6px 12px;font-size:.76rem;letter-spacing:0;text-transform:none;background:#fff;color:#64748b;border:1px solid #cbd5e1;box-shadow:none}
+    .working-pad-input{display:block;width:100%;min-height:138px;resize:vertical;padding:.75rem .85rem;border:1px solid #cbd5e1;border-radius:10px;background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#e2e8f0 28px);color:#0f172a;font:700 1rem/28px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;outline:none}
+    .working-pad-input:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+    .working-pad-help{margin:.4rem .15rem 0;color:#64748b;font-size:.72rem;line-height:1.4}
+
+    /* Medium-style chalkboard solution modal */
+    .sol-modal-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(0,0,0,.78);overscroll-behavior:contain}
     .sol-modal-overlay.hidden{display:none}
-    .sol-modal-board{
-      width:min(100%,430px);
-      max-height:90dvh;
-      overflow-y:auto;
-      padding:1.2rem 1.35rem 1.4rem;
-      border:2px solid #2a4030;
-      border-radius:16px;
-      background:#16271a;
-      color:#f8fafc;
-      box-shadow:inset 0 0 40px rgba(0,0,0,.4),0 20px 60px rgba(0,0,0,.6);
-      scrollbar-width:thin;
-    }
-    .sol-modal-title{
-      text-align:center;
-      font-size:26px;
-      font-weight:900;
-      font-style:italic;
-      letter-spacing:-.5px;
-      margin-bottom:.55rem;
-    }
-    .sol-modal-result{
-      margin:0 0 .75rem;
-      padding:.65rem .75rem;
-      border:1px solid rgba(248,113,113,.35);
-      border-radius:10px;
-      background:rgba(127,29,29,.2);
-      color:#fecaca;
-      text-align:center;
-      font-size:.95rem;
-      font-weight:800;
-      line-height:1.5;
-    }
+    .sol-modal-board{width:min(100%,430px);max-height:90dvh;overflow-y:auto;padding:1.2rem 1.35rem 1.4rem;border:2px solid #2a4030;border-radius:16px;background:#16271a;color:#f8fafc;box-shadow:inset 0 0 40px rgba(0,0,0,.4),0 20px 60px rgba(0,0,0,.6);scrollbar-width:thin}
+    .sol-modal-title{text-align:center;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.5px;margin-bottom:.55rem}
+    .sol-modal-result{margin:0 0 .75rem;padding:.65rem .75rem;border:1px solid rgba(248,113,113,.35);border-radius:10px;background:rgba(127,29,29,.2);color:#fecaca;text-align:center;font-size:.95rem;font-weight:800;line-height:1.5}
     .sol-modal-result strong{color:#4ade80}
-    .sol-modal-problem{
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      min-height:54px;
-      gap:8px;
-      margin-bottom:.75rem;
-      color:#fff;
-      text-align:center;
-      font-size:21px;
-      font-weight:800;
-      line-height:1.45;
-      flex-wrap:wrap;
-    }
+    .sol-modal-problem{display:flex;align-items:center;justify-content:center;min-height:54px;gap:8px;margin-bottom:.75rem;color:#fff;text-align:center;font-size:21px;font-weight:800;line-height:1.45;flex-wrap:wrap}
     .sol-modal-divider{height:1px;background:#2a4030;margin:.7rem 0}
-    .sol-modal-step{
-      display:grid;
-      grid-template-columns:28px minmax(0,1fr);
-      gap:.65rem;
-      align-items:start;
-      margin:.7rem 0;
-    }
-    .sol-modal-step-num{
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      width:26px;
-      height:26px;
-      border-radius:50%;
-      background:#4ade80;
-      color:#14532d;
-      font-size:.78rem;
-      font-weight:900;
-      line-height:1;
-    }
+    .sol-modal-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:.65rem;align-items:start;margin:.7rem 0}
+    .sol-modal-step-num{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#4ade80;color:#14532d;font-size:.78rem;font-weight:900;line-height:1}
     .sol-modal-step-content{min-width:0}
-    .sol-modal-step-lbl{
-      margin-bottom:4px;
-      color:#4ade80;
-      font-size:10px;
-      font-weight:800;
-      letter-spacing:.12em;
-      text-transform:uppercase;
-    }
-    .sol-modal-step-math{
-      color:#f8fafc;
-      font-size:16px;
-      font-weight:700;
-      line-height:1.72;
-      overflow-wrap:anywhere;
-    }
-    .sol-modal-step-math .frac{
-      color:#93c5fd;
-      font-size:1.02em;
-      margin:0 4px;
-    }
-    .sol-modal-next-btn{
-      display:block;
-      min-width:124px;
-      margin:1rem auto 0;
-      padding:10px 30px;
-      border:none;
-      border-radius:999px;
-      background:linear-gradient(to right,#6366f1,#8b5cf6);
-      color:#fff;
-      font-size:15px;
-      font-weight:800;
-      cursor:pointer;
-    }
+    .sol-modal-step-lbl{margin-bottom:4px;color:#4ade80;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+    .sol-modal-step-math{color:#f8fafc;font-size:16px;font-weight:700;line-height:1.72;overflow-wrap:anywhere}
+    .sol-modal-step-math .frac{color:#93c5fd;font-size:1.02em;margin:0 4px}
+    .sol-modal-working{margin:.8rem 0;padding:.7rem;border:1px solid #2f4b38;border-radius:10px;background:#0d2018}
+    .sol-modal-working-label{margin-bottom:.35rem;color:#93c5fd;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+    .sol-modal-working pre{margin:0;color:#e2e8f0;white-space:pre-wrap;overflow-wrap:anywhere;font:700 .88rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .sol-modal-next-btn{display:block;min-width:124px;margin:1rem auto 0;padding:10px 30px;border:none;border-radius:999px;background:linear-gradient(to right,#6366f1,#8b5cf6);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
     body.modal-open{overflow:hidden}
     body.modal-open .app-container{filter:saturate(.8)}
 
     @media (max-width:520px){
+      .working-pad-input{min-height:112px;font-size:.92rem}
       .sol-modal-overlay{padding:.65rem}
       .sol-modal-board{padding:1rem;max-height:94dvh}
       .sol-modal-problem{font-size:18px}
@@ -151,15 +67,10 @@
     <section id="setup" class="card">
       <div class="level-chip">🍕 Hard fractions · 1.3× points</div>
       <h2>Advanced Challenge</h2>
-      <p class="advanced-note">
-        Multiplication, division, mixed-number addition, regrouping subtraction,
-        fractions of quantities and ordering three fractions.
-      </p>
+      <p class="advanced-note">Multiplication, division, mixed-number addition, regrouping subtraction, fractions of quantities and ordering three fractions.</p>
       <h2>Who will play?</h2>
       <p id="orderDisplay"></p>
-      <p style="font-size:13px;color:#4b5563;">
-        Seven questions each. Correct answers earn 100 base points plus speed and streak bonuses.
-      </p>
+      <p style="font-size:13px;color:#4b5563;">Seven questions each. Correct answers earn 100 base points plus speed and streak bonuses.</p>
       <div class="top-actions">
         <button id="startBtn">GO</button>
         <button id="newGameBtn" class="secondary-btn hidden">New Game</button>
@@ -175,6 +86,23 @@
       <p id="questionSection"><strong id="questionText" class="fade-in"></strong></p>
       <div class="timer">Time: <span id="timerDisplay">0.0</span> s</div>
       <div id="choices" class="choices"></div>
+
+      <div class="working-pad">
+        <button id="workingPadToggle" class="working-pad-toggle" type="button" aria-expanded="false" aria-controls="workingPadPanel">⌨ Show working pad</button>
+        <div id="workingPadPanel" class="working-pad-panel hidden">
+          <div class="working-pad-head">
+            <span class="working-pad-title">Your calculation</span>
+            <button id="workingPadClear" class="working-pad-clear" type="button">Clear</button>
+          </div>
+          <textarea id="workingPadInput" class="working-pad-input" spellcheck="false" autocomplete="off" aria-label="Keyboard calculation working pad" placeholder="Example:
+10/11 ÷ 3/10
+= 10/11 × 10/3
+= 100/33
+= 3 1/33"></textarea>
+          <p class="working-pad-help">Type freely. Use <strong>/</strong> for fractions. Your work is cleared when the next question begins.</p>
+        </div>
+      </div>
+
       <div id="feedback" aria-live="polite"></div>
     </section>
 
@@ -202,6 +130,7 @@
       </div>
       <div id="solutionModalResult" class="sol-modal-result"></div>
       <div id="solutionModalProblem" class="sol-modal-problem"></div>
+      <div id="solutionModalWorking" class="sol-modal-working hidden"></div>
       <div class="sol-modal-divider"></div>
       <div id="solutionModalSteps"></div>
       <button id="solutionNextBtn" class="sol-modal-next-btn">Next →</button>
@@ -247,8 +176,13 @@
     const solutionModalEl = document.getElementById('solutionModal');
     const solutionModalResultEl = document.getElementById('solutionModalResult');
     const solutionModalProblemEl = document.getElementById('solutionModalProblem');
+    const solutionModalWorkingEl = document.getElementById('solutionModalWorking');
     const solutionModalStepsEl = document.getElementById('solutionModalSteps');
     const solutionNextBtn = document.getElementById('solutionNextBtn');
+    const workingPadToggleEl = document.getElementById('workingPadToggle');
+    const workingPadPanelEl = document.getElementById('workingPadPanel');
+    const workingPadInputEl = document.getElementById('workingPadInput');
+    const workingPadClearEl = document.getElementById('workingPadClear');
 
     let players = [];
     let currentPlayerIndex = 0;
@@ -301,9 +235,7 @@
       sorted.forEach((player, rankIndex) => {
         const row = document.createElement('div');
         row.className = 'sb-player';
-        if (players[currentPlayerIndex] && player.name === players[currentPlayerIndex].name) {
-          row.classList.add('sb-player-current');
-        }
+        if (players[currentPlayerIndex] && player.name === players[currentPlayerIndex].name) row.classList.add('sb-player-current');
         const average = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : '-';
         row.innerHTML = `
           <div class="sb-name"><span>${escapeHtml(player.name)}</span><span class="sb-rank-badge">#${rankIndex + 1}</span></div>
@@ -358,16 +290,36 @@
       localStorage.removeItem(STATE_KEY);
     }
 
+    function clearWorkingPad() {
+      workingPadInputEl.value = '';
+    }
+
+    function setWorkingPadOpen(open) {
+      workingPadPanelEl.classList.toggle('hidden', !open);
+      workingPadToggleEl.setAttribute('aria-expanded', String(open));
+      workingPadToggleEl.textContent = open ? '⌨ Hide working pad' : '⌨ Show working pad';
+      if (open) requestAnimationFrame(() => workingPadInputEl.focus());
+    }
+
     function hideSolutionModal() {
       solutionModalEl.classList.add('hidden');
       document.body.classList.remove('modal-open');
       solutionNextBtn.onclick = null;
     }
 
-    function showSolutionModal(question, chosen) {
-      solutionModalResultEl.innerHTML =
-        `❌ Incorrect.<br>Correct answer: <strong>${renderMath(question.correct)}</strong>`;
+    function showSolutionModal(question) {
+      solutionModalResultEl.innerHTML = `❌ Incorrect.<br>Correct answer: <strong>${renderMath(question.correct)}</strong>`;
       solutionModalProblemEl.innerHTML = renderMath(question.questionText);
+
+      const typedWork = workingPadInputEl.value.trim();
+      if (typedWork) {
+        solutionModalWorkingEl.innerHTML = `<div class="sol-modal-working-label">Your working</div><pre>${escapeHtml(typedWork)}</pre>`;
+        solutionModalWorkingEl.classList.remove('hidden');
+      } else {
+        solutionModalWorkingEl.innerHTML = '';
+        solutionModalWorkingEl.classList.add('hidden');
+      }
+
       solutionModalStepsEl.innerHTML = question.solutionSteps.map((step, index) => `
         <div class="sol-modal-step">
           <div class="sol-modal-step-num">${index + 1}</div>
@@ -387,6 +339,7 @@
 
     function showQuestion() {
       hideSolutionModal();
+      clearWorkingPad();
 
       if (everyoneDone()) {
         endGame();
@@ -463,7 +416,7 @@
         gameEl.classList.add('wrong-shake');
         saveState();
         renderScoreboard();
-        showSolutionModal(currentQuestion, chosen);
+        showSolutionModal(currentQuestion);
       }
     }
 
@@ -495,6 +448,7 @@
 
     function endGame() {
       hideSolutionModal();
+      clearWorkingPad();
       stopTimer();
       clearState();
       gameEl.classList.add('hidden');
@@ -507,9 +461,7 @@
         const average = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : '-';
         return `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${player.points}</td><td>${player.correct}/${player.questionsDone}</td><td>${average}</td></tr>`;
       }).join('');
-      document.getElementById('resultsTable').innerHTML = `
-        <table><thead><tr><th>Rank</th><th>Player</th><th>Pts</th><th>Correct</th><th>Avg time</th></tr></thead><tbody>${rows}</tbody></table>
-      `;
+      document.getElementById('resultsTable').innerHTML = `<table><thead><tr><th>Rank</th><th>Player</th><th>Pts</th><th>Correct</th><th>Avg time</th></tr></thead><tbody>${rows}</tbody></table>`;
       saveHistory(ranked);
     }
 
@@ -524,12 +476,7 @@
       } else {
         list.innerHTML = [...history].reverse().map(match => {
           const winner = match.players[0];
-          return `
-            <div class="history-card">
-              <strong>${new Date(match.timestamp).toLocaleString()}</strong><br>
-              Winner: ${escapeHtml(winner.name)} · ${winner.points} pts · ${winner.correct}/${winner.questionsDone} correct
-            </div>
-          `;
+          return `<div class="history-card"><strong>${new Date(match.timestamp).toLocaleString()}</strong><br>Winner: ${escapeHtml(winner.name)} · ${winner.points} pts · ${winner.correct}/${winner.questionsDone} correct</div>`;
         }).join('');
       }
       setupEl.classList.add('hidden');
@@ -540,6 +487,8 @@
 
     function startNewGame() {
       hideSolutionModal();
+      clearWorkingPad();
+      setWorkingPadOpen(false);
       stopTimer();
       clearState();
       initPlayers();
@@ -547,6 +496,17 @@
       matchId = Math.random().toString(36).slice(2, 10);
       showQuestion();
     }
+
+    workingPadToggleEl.addEventListener('click', () => {
+      setWorkingPadOpen(workingPadPanelEl.classList.contains('hidden'));
+    });
+    workingPadClearEl.addEventListener('click', () => {
+      clearWorkingPad();
+      workingPadInputEl.focus();
+    });
+    workingPadInputEl.addEventListener('keydown', event => {
+      if (event.key === 'Escape') setWorkingPadOpen(false);
+    });
 
     document.getElementById('orderDisplay').textContent = `Order: ${GAME_CONFIG.players.join(' → ')}`;
     document.getElementById('startBtn').addEventListener('click', () => {
