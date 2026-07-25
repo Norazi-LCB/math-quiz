@@ -1,0 +1,13 @@
+{
+  "name": "math-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based four-player maths quiz",
+  "scripts": {
+    "test:fractions": "node validate_advanced_fractions.js",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.54.2"
+  }
+}
