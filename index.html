@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Quiz</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    #quizFrame {
+      display: block;
+      width: 100%;
+      height: 100dvh;
+      border: 0;
+      background: transparent;
+    }
+    .shell-btn {
+      position: fixed;
+      z-index: 20;
+      top: max(10px, env(safe-area-inset-top));
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: 999px;
+      padding: 8px 13px;
+      background: rgba(15, 23, 42, .82);
+      color: #fff;
+      font: 800 .78rem/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, .25);
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .shell-btn:hover { background: rgba(30, 41, 59, .94); }
+    #mainQuizBtn { left: max(10px, env(safe-area-inset-left)); }
+    #advancedShortcutBtn { right: max(10px, env(safe-area-inset-right)); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <iframe
+    id="quizFrame"
+    title="Math Quiz"
+    src="multiplication_quiz.html"
+    allow="autoplay"
+  ></iframe>
+
+  <button id="mainQuizBtn" class="shell-btn hidden" type="button">← Main quiz</button>
+  <button id="advancedShortcutBtn" class="shell-btn hidden" type="button">Hard fractions →</button>
+
+  <script>
+    'use strict';
+
+    const ROUTES = Object.freeze({
+      main: 'multiplication_quiz.html',
+      advanced: 'advanced_fraction_quiz.html'
+    });
+
+    const frame = document.getElementById('quizFrame');
+    const mainQuizBtn = document.getElementById('mainQuizBtn');
+    const advancedShortcutBtn = document.getElementById('advancedShortcutBtn');
+    let currentRoute = 'main';
+
+    function routeFromUrl() {
+      return new URL(window.location.href).searchParams.get('quiz') === 'advanced'
+        ? 'advanced'
+        : 'main';
+    }
+
+    function updateShellControls() {
+      const isAdvanced = currentRoute === 'advanced';
+      mainQuizBtn.classList.toggle('hidden', !isAdvanced);
+      advancedShortcutBtn.classList.add('hidden');
+      document.title = isAdvanced ? 'Advanced Fraction Match' : 'Math Quiz';
+    }
+
+    function updateBrowserUrl(route, replace) {
+      const url = new URL(window.location.href);
+      if (route === 'advanced') url.searchParams.set('quiz', 'advanced');
+      else url.searchParams.delete('quiz');
+
+      const method = replace ? 'replaceState' : 'pushState';
+      window.history[method]({ route }, '', url);
+    }
+
+    function loadRoute(route, options = {}) {
+      const nextRoute = route === 'advanced' ? 'advanced' : 'main';
+      currentRoute = nextRoute;
+
+      if (!options.skipHistory) {
+        updateBrowserUrl(nextRoute, Boolean(options.replace));
+      }
+
+      updateShellControls();
+      frame.src = ROUTES[nextRoute];
+    }
+
+    function openAdvanced() {
+      const previousLevel = localStorage.getItem('selectedFractionLevel');
+      if (previousLevel === 'EASY' || previousLevel === 'MEDIUM') {
+        localStorage.setItem('lastStandardFractionLevel', previousLevel);
+      }
+      localStorage.setItem('selectedMode', 'FRAC');
+      localStorage.setItem('selectedFractionLevel', 'HARD');
+      loadRoute('advanced');
+    }
+
+    function openMain() {
+      const previousStandard = localStorage.getItem('lastStandardFractionLevel');
+      if (localStorage.getItem('selectedFractionLevel') === 'HARD') {
+        localStorage.setItem(
+          'selectedFractionLevel',
+          previousStandard === 'MEDIUM' ? 'MEDIUM' : 'EASY'
+        );
+      }
+      loadRoute('main');
+    }
+
+    function interceptMainQuiz() {
+      let doc;
+      try {
+        doc = frame.contentDocument || frame.contentWindow.document;
+      } catch (error) {
+        console.warn('Main quiz integration needs a local web server or hosted same-origin files.', error);
+        advancedShortcutBtn.classList.remove('hidden');
+        return;
+      }
+
+      if (!doc) {
+        advancedShortcutBtn.classList.remove('hidden');
+        return;
+      }
+
+      const hardButton = doc.querySelector('.level-btn[data-level="HARD"]');
+      const startButton = doc.getElementById('startBtn');
+
+      if (!hardButton || !startButton) {
+        advancedShortcutBtn.classList.remove('hidden');
+        return;
+      }
+
+      hardButton.disabled = false;
+      hardButton.removeAttribute('disabled');
+      hardButton.textContent = 'Hard ↗';
+      hardButton.title = 'Open the advanced fraction quiz';
+
+      hardButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        doc.querySelectorAll('.level-btn').forEach(button => {
+          button.classList.toggle('active', button === hardButton);
+        });
+        localStorage.setItem('selectedMode', 'FRAC');
+        localStorage.setItem('selectedFractionLevel', 'HARD');
+        openAdvanced();
+      }, true);
+
+      startButton.addEventListener('click', event => {
+        const activeMode = doc.querySelector('.mode-btn.active')?.dataset.mode
+          || localStorage.getItem('selectedMode');
+        const activeLevel = doc.querySelector('.level-btn.active')?.dataset.level
+          || localStorage.getItem('selectedFractionLevel');
+
+        if (activeMode === 'FRAC' && activeLevel === 'HARD') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          openAdvanced();
+        }
+      }, true);
+    }
+
+    frame.addEventListener('load', () => {
+      updateShellControls();
+      if (currentRoute === 'main') interceptMainQuiz();
+    });
+
+    mainQuizBtn.addEventListener('click', openMain);
+    advancedShortcutBtn.addEventListener('click', openAdvanced);
+
+    window.addEventListener('popstate', () => {
+      loadRoute(routeFromUrl(), { skipHistory: true });
+    });
+
+    currentRoute = routeFromUrl();
+    updateShellControls();
+    if (frame.getAttribute('src') !== ROUTES[currentRoute]) {
+      frame.src = ROUTES[currentRoute];
+    }
+    updateBrowserUrl(currentRoute, true);
+  </script>
+</body>
+</html>
