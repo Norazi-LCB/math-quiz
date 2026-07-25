@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Fraction Match</title>
+  <link rel="stylesheet" href="multiplication_quiz.css">
+  <style>
+    .level-chip{display:inline-flex;align-items:center;gap:.45rem;padding:.45rem .75rem;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;font-size:.82rem;margin-bottom:.8rem}
+    .question-family{font-size:.76rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin-bottom:.55rem}
+    .advanced-note{font-size:.88rem;color:#475569;line-height:1.5;margin:.75rem 0 1rem}
+    .solution-panel{margin-top:1rem;padding:1rem;border-radius:14px;background:#16271a;color:#f8fafc;text-align:left;box-shadow:inset 0 0 28px rgba(0,0,0,.28)}
+    .solution-panel h3{margin:0 0 .75rem;color:#86efac;text-align:center}
+    .solution-step{display:flex;gap:.65rem;align-items:flex-start;margin:.65rem 0;line-height:1.45}
+    .solution-step span:first-child{display:inline-flex;flex:0 0 24px;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;background:#4ade80;color:#14532d;font-weight:900;font-size:.78rem}
+    .solution-next{display:block;margin:.9rem auto 0}
+    .choices button{min-height:58px}
+    .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 2px}
+    .frac-num{border-bottom:2px solid currentColor;padding:0 4px}
+    .frac-den{padding:2px 4px 0}
+    .math-order{white-space:nowrap}
+    .top-actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+    .history-card{padding:.8rem;border:1px solid #e2e8f0;border-radius:12px;margin:.55rem 0;text-align:left}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <h1>Advanced Fraction Match</h1>
+
+    <section id="setup" class="card">
+      <div class="level-chip">🍕 Hard fractions · 1.3× points</div>
+      <h2>Advanced Challenge</h2>
+      <p class="advanced-note">
+        Multiplication, division, mixed-number addition, regrouping subtraction,
+        fractions of quantities and ordering three fractions.
+      </p>
+      <h2>Who will play?</h2>
+      <p id="orderDisplay"></p>
+      <p style="font-size:13px;color:#4b5563;">
+        Seven questions each. Correct answers earn 100 base points plus speed and streak bonuses.
+      </p>
+      <div class="top-actions">
+        <button id="startBtn">GO</button>
+        <button id="newGameBtn" class="secondary-btn hidden">New Game</button>
+        <button id="historyBtn" class="secondary-btn">History</button>
+      </div>
+    </section>
+
+    <section id="game" class="card hidden">
+      <h2 id="gameTitle">Question</h2>
+      <div id="scoreboard"></div>
+      <p id="currentPlayerDisplay"></p>
+      <div id="questionFamily" class="question-family"></div>
+      <p id="questionSection"><strong id="questionText" class="fade-in"></strong></p>
+      <div class="timer">Time: <span id="timerDisplay">0.0</span> s</div>
+      <div id="choices" class="choices"></div>
+      <div id="feedback"></div>
+    </section>
+
+    <section id="results" class="card hidden">
+      <h2>Match Results</h2>
+      <div id="winnerBanner"></div>
+      <div id="resultsTable" class="players-summary"></div>
+      <div class="top-actions">
+        <button id="playAgainBtn">Play again</button>
+        <button id="resultsHistoryBtn" class="secondary-btn">History</button>
+      </div>
+    </section>
+
+    <section id="history" class="card hidden">
+      <h2>Advanced Fraction History</h2>
+      <div id="historyList"></div>
+      <button id="closeHistoryBtn">Close</button>
+    </section>
+  </main>
+
+  <script src="advanced_fraction_engine.js"></script>
+  <script>
+    'use strict';
+
+    const Engine = window.AdvancedFractionEngine;
+    if (!Engine) throw new Error('Advanced fraction engine failed to load.');
+
+    const GAME_CONFIG = Object.freeze({
+      players: ['Nur Adiva', 'Nur Ayaana', 'Nur Azim', 'Nur Auliya'],
+      questionsPerPlayer: 7,
+      scoreMultiplier: 1.3,
+      autoAdvanceDelayMs: 1600
+    });
+
+    const STATE_KEY = 'advancedFractionCurrentGameV1';
+    const HISTORY_KEY = 'advancedFractionHistoryV1';
+    const FAMILY_LABELS = Object.freeze({
+      multiply: 'Multiply fractions',
+      divide: 'Divide fractions',
+      addMixed: 'Add mixed numbers',
+      subMixed: 'Subtract with regrouping',
+      fractionOfQuantity: 'Fraction of a quantity',
+      orderThree: 'Order three fractions'
+    });
+
+    const setupEl = document.getElementById('setup');
+    const gameEl = document.getElementById('game');
+    const resultsEl = document.getElementById('results');
+    const historyEl = document.getElementById('history');
+    const scoreboardEl = document.getElementById('scoreboard');
+    const currentPlayerDisplayEl = document.getElementById('currentPlayerDisplay');
+    const questionFamilyEl = document.getElementById('questionFamily');
+    const questionTextEl = document.getElementById('questionText');
+    const choicesEl = document.getElementById('choices');
+    const feedbackEl = document.getElementById('feedback');
+    const timerDisplayEl = document.getElementById('timerDisplay');
+
+    let players = [];
+    let currentPlayerIndex = 0;
+    let currentQuestion = null;
+    let questionStartedAt = 0;
+    let timerId = null;
+    let answerLocked = false;
+    let matchId = null;
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function renderMath(value) {
+      return escapeHtml(value)
+        .replace(/(\d+)\/(\d+)/g, '<span class="frac"><span class="frac-num">$1</span><span class="frac-den">$2</span></span>');
+    }
+
+    function initPlayers() {
+      players = GAME_CONFIG.players.map(name => ({
+        name,
+        points: 0,
+        correct: 0,
+        questionsDone: 0,
+        totalTime: 0,
+        streak: 0
+      }));
+    }
+
+    function everyoneDone() {
+      return players.every(player => player.questionsDone >= GAME_CONFIG.questionsPerPlayer);
+    }
+
+    function nextEligiblePlayer(startAt) {
+      for (let offset = 0; offset < players.length; offset += 1) {
+        const index = (startAt + offset) % players.length;
+        if (players[index].questionsDone < GAME_CONFIG.questionsPerPlayer) return index;
+      }
+      return null;
+    }
+
+    function renderScoreboard() {
+      const sorted = [...players].sort((a, b) => b.points - a.points || a.totalTime - b.totalTime);
+      scoreboardEl.innerHTML = '';
+      sorted.forEach((player, rankIndex) => {
+        const row = document.createElement('div');
+        row.className = 'sb-player';
+        if (players[currentPlayerIndex] && player.name === players[currentPlayerIndex].name) {
+          row.classList.add('sb-player-current');
+        }
+        const average = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : '-';
+        row.innerHTML = `
+          <div class="sb-name"><span>${escapeHtml(player.name)}</span><span class="sb-rank-badge">#${rankIndex + 1}</span></div>
+          <div class="sb-points">${player.points} pts</div>
+          <div class="sb-meta">Correct: ${player.correct}/${player.questionsDone} • Avg time: ${average}s</div>
+        `;
+        scoreboardEl.appendChild(row);
+      });
+    }
+
+    function startTimer() {
+      stopTimer();
+      questionStartedAt = performance.now();
+      timerDisplayEl.textContent = '0.0';
+      timerId = setInterval(() => {
+        timerDisplayEl.textContent = ((performance.now() - questionStartedAt) / 1000).toFixed(1);
+      }, 100);
+    }
+
+    function stopTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+      if (!questionStartedAt) return 0;
+      const seconds = (performance.now() - questionStartedAt) / 1000;
+      questionStartedAt = 0;
+      return seconds;
+    }
+
+    function disableChoices() {
+      choicesEl.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    }
+
+    function saveState() {
+      localStorage.setItem(STATE_KEY, JSON.stringify({ players, currentPlayerIndex, matchId }));
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STATE_KEY));
+        if (!saved || !Array.isArray(saved.players) || saved.players.length !== GAME_CONFIG.players.length) return false;
+        players = saved.players;
+        currentPlayerIndex = Number.isInteger(saved.currentPlayerIndex) ? saved.currentPlayerIndex : 0;
+        matchId = saved.matchId || null;
+        return true;
+      } catch (error) {
+        console.error('Could not restore advanced fraction game.', error);
+        return false;
+      }
+    }
+
+    function clearState() {
+      localStorage.removeItem(STATE_KEY);
+    }
+
+    function showQuestion() {
+      if (everyoneDone()) {
+        endGame();
+        return;
+      }
+      const eligible = nextEligiblePlayer(currentPlayerIndex);
+      if (eligible === null) {
+        endGame();
+        return;
+      }
+      currentPlayerIndex = eligible;
+      answerLocked = false;
+      feedbackEl.innerHTML = '';
+      choicesEl.innerHTML = '';
+      currentQuestion = Engine.generateQuestion();
+
+      const validationErrors = Engine.validateQuestion(currentQuestion, currentQuestion.meta.subtype);
+      if (validationErrors.length) {
+        console.error('Generated invalid question.', validationErrors, currentQuestion);
+        currentQuestion = Engine.generateQuestion();
+      }
+
+      setupEl.classList.add('hidden');
+      resultsEl.classList.add('hidden');
+      historyEl.classList.add('hidden');
+      gameEl.classList.remove('hidden');
+
+      renderScoreboard();
+      const player = players[currentPlayerIndex];
+      currentPlayerDisplayEl.innerHTML = `<strong>Current player:</strong> ${escapeHtml(player.name)}`;
+      questionFamilyEl.textContent = FAMILY_LABELS[currentQuestion.meta.subtype];
+      questionTextEl.innerHTML = renderMath(currentQuestion.questionText);
+      questionTextEl.classList.remove('fade-in');
+      void questionTextEl.offsetWidth;
+      questionTextEl.classList.add('fade-in');
+
+      currentQuestion.options.forEach(option => {
+        const button = document.createElement('button');
+        button.innerHTML = `<span class="math-order">${renderMath(option)}</span>`;
+        button.addEventListener('click', () => handleAnswer(option));
+        choicesEl.appendChild(button);
+      });
+      startTimer();
+    }
+
+    function renderSolution(question) {
+      const steps = question.solutionSteps.map((step, index) => `
+        <div class="solution-step">
+          <span>${index + 1}</span>
+          <div>${renderMath(step)}</div>
+        </div>
+      `).join('');
+      return `
+        <div class="solution-panel">
+          <h3>Let’s work it out</h3>
+          ${steps}
+          <button id="solutionNextBtn" class="solution-next">Next →</button>
+        </div>
+      `;
+    }
+
+    function handleAnswer(chosen) {
+      if (answerLocked) return;
+      answerLocked = true;
+      disableChoices();
+      const timeTaken = stopTimer();
+      const player = players[currentPlayerIndex];
+      player.questionsDone += 1;
+      player.totalTime += timeTaken;
+
+      if (chosen === currentQuestion.correct) {
+        player.correct += 1;
+        player.streak += 1;
+        const speedBonus = Math.max(0, Math.round(50 - timeTaken * 5));
+        const streakBonus = player.streak >= 2 ? player.streak * 10 : 0;
+        const gain = Math.round((100 + speedBonus + streakBonus) * GAME_CONFIG.scoreMultiplier);
+        player.points += gain;
+        feedbackEl.innerHTML = `<p style="color:#16a34a;font-weight:800">✅ Correct! +${gain} pts</p>`;
+        gameEl.classList.remove('correct-flash');
+        void gameEl.offsetWidth;
+        gameEl.classList.add('correct-flash');
+        saveState();
+        renderScoreboard();
+        setTimeout(advanceTurn, GAME_CONFIG.autoAdvanceDelayMs);
+      } else {
+        player.streak = 0;
+        feedbackEl.innerHTML = `
+          <p style="color:#dc2626;font-weight:800">❌ Incorrect. Correct answer: ${renderMath(currentQuestion.correct)}</p>
+          ${renderSolution(currentQuestion)}
+        `;
+        gameEl.classList.remove('wrong-shake');
+        void gameEl.offsetWidth;
+        gameEl.classList.add('wrong-shake');
+        saveState();
+        renderScoreboard();
+        document.getElementById('solutionNextBtn').addEventListener('click', advanceTurn, { once: true });
+      }
+    }
+
+    function advanceTurn() {
+      currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+      saveState();
+      showQuestion();
+    }
+
+    function saveHistory(rankedPlayers) {
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+      catch (error) { history = []; }
+      history.push({
+        id: matchId || Math.random().toString(36).slice(2, 10),
+        timestamp: new Date().toISOString(),
+        level: 'HARD',
+        players: rankedPlayers.map(player => ({
+          name: player.name,
+          points: player.points,
+          correct: player.correct,
+          questionsDone: player.questionsDone,
+          totalTime: player.totalTime
+        }))
+      });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-20)));
+    }
+
+    function endGame() {
+      stopTimer();
+      clearState();
+      gameEl.classList.add('hidden');
+      setupEl.classList.add('hidden');
+      historyEl.classList.add('hidden');
+      resultsEl.classList.remove('hidden');
+      const ranked = [...players].sort((a, b) => b.points - a.points || a.totalTime - b.totalTime);
+      document.getElementById('winnerBanner').innerHTML = `👑 <span>${escapeHtml(ranked[0].name)}</span> is the champion! (${ranked[0].points} pts)`;
+      const rows = ranked.map((player, index) => {
+        const average = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : '-';
+        return `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${player.points}</td><td>${player.correct}/${player.questionsDone}</td><td>${average}</td></tr>`;
+      }).join('');
+      document.getElementById('resultsTable').innerHTML = `
+        <table><thead><tr><th>Rank</th><th>Player</th><th>Pts</th><th>Correct</th><th>Avg time</th></tr></thead><tbody>${rows}</tbody></table>
+      `;
+      saveHistory(ranked);
+    }
+
+    function renderHistory() {
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+      catch (error) { history = []; }
+      const list = document.getElementById('historyList');
+      if (!history.length) {
+        list.innerHTML = '<p>No advanced fraction matches yet.</p>';
+      } else {
+        list.innerHTML = [...history].reverse().map(match => {
+          const winner = match.players[0];
+          return `
+            <div class="history-card">
+              <strong>${new Date(match.timestamp).toLocaleString()}</strong><br>
+              Winner: ${escapeHtml(winner.name)} · ${winner.points} pts · ${winner.correct}/${winner.questionsDone} correct
+            </div>
+          `;
+        }).join('');
+      }
+      setupEl.classList.add('hidden');
+      gameEl.classList.add('hidden');
+      resultsEl.classList.add('hidden');
+      historyEl.classList.remove('hidden');
+    }
+
+    function startNewGame() {
+      stopTimer();
+      clearState();
+      initPlayers();
+      currentPlayerIndex = 0;
+      matchId = Math.random().toString(36).slice(2, 10);
+      showQuestion();
+    }
+
+    document.getElementById('orderDisplay').textContent = `Order: ${GAME_CONFIG.players.join(' → ')}`;
+    document.getElementById('startBtn').addEventListener('click', () => {
+      if (!players.length && !loadState()) startNewGame();
+      else showQuestion();
+    });
+    document.getElementById('newGameBtn').addEventListener('click', startNewGame);
+    document.getElementById('historyBtn').addEventListener('click', renderHistory);
+    document.getElementById('resultsHistoryBtn').addEventListener('click', renderHistory);
+    document.getElementById('closeHistoryBtn').addEventListener('click', () => {
+      historyEl.classList.add('hidden');
+      setupEl.classList.remove('hidden');
+    });
+    document.getElementById('playAgainBtn').addEventListener('click', startNewGame);
+
+    if (loadState()) {
+      document.getElementById('startBtn').textContent = 'Resume Game';
+      document.getElementById('newGameBtn').classList.remove('hidden');
+    }
+
+    const browserCheck = Engine.runValidation(25);
+    const browserFailures = Object.values(browserCheck).flatMap(item => item.failures);
+    if (browserFailures.length) console.error('Advanced fraction browser self-check failed.', browserFailures);
+  </script>
+</body>
+</html>
