@@ -2,17 +2,22 @@
 
 A browser-based competitive four-player maths quiz built with HTML, CSS and JavaScript.
 
-## Quiz entry points
+## Main entry point
 
-### Main quiz
+Open `index.html` as the unified quiz launcher.
 
-Open `multiplication_quiz.html` for the existing multiplication, missing-number, mixed-operation and Easy/Medium fraction modes.
+The launcher displays the existing main quiz and connects its fraction levels as follows:
 
-### Advanced fraction quiz
+- **Easy** and **Medium** continue in `multiplication_quiz.html`.
+- **Hard** opens `advanced_fraction_quiz.html`.
+- Selecting Hard and pressing **GO** also opens the advanced quiz.
+- The browser Back button and the floating **Main quiz** control return from Advanced to the main quiz.
 
-Open `advanced_fraction_quiz.html` for the dedicated Hard fraction competition.
+The original pages can still be opened directly when needed.
 
-The advanced quiz includes:
+## Advanced fraction quiz
+
+The Hard fraction competition includes:
 
 - multiplying two fractions;
 - dividing two fractions;
@@ -21,26 +26,35 @@ The advanced quiz includes:
 - finding a fraction of a quantity; and
 - ordering three fractions.
 
-It retains the four-player competition model, live timer, speed and streak bonuses, 1.3× Hard multiplier, local game-state persistence, match history and worked solutions after wrong answers.
+It retains the four-player competition model, live timer, speed and streak bonuses, 1.3× Hard multiplier, local game-state persistence, match history, keyboard working pad and worked solutions after wrong answers.
 
 ## Files
 
-- `multiplication_quiz.html` — existing main quiz.
+- `index.html` — unified launcher that connects the main quiz to Advanced fractions.
+- `multiplication_quiz.html` — existing multiplication, missing-number, mixed-operation and Easy/Medium fraction quiz.
 - `multiplication_quiz.css` — shared visual styling.
-- `advanced_fraction_quiz.html` — playable advanced fraction competition.
+- `advanced_fraction_quiz.html` — playable Hard fraction competition.
 - `advanced_fraction_engine.js` — pure question generation, canonical formatting and validation engine.
 - `validate_advanced_fractions.js` — Node validation script.
 - `docs/ADVANCED_FRACTION_QUIZ_DRAFT.md` — reviewed implementation specification.
 
 ## Running in a browser
 
-The files can be opened directly in a modern browser. A local server is recommended:
+Run a local server from the repository folder:
 
 ```bash
 python -m http.server
 ```
 
-Then open either:
+Then open:
+
+```text
+http://localhost:8000/
+```
+
+Using a local server is recommended because the launcher integrates the two quiz pages through same-origin browser access. If direct `file://` iframe access is restricted by the browser, the launcher exposes a Hard-fractions shortcut instead.
+
+Direct entry points remain available:
 
 - `http://localhost:8000/multiplication_quiz.html`
 - `http://localhost:8000/advanced_fraction_quiz.html`
@@ -58,7 +72,7 @@ The validator generates:
 - 1,000 questions for each of the six Hard subtypes; and
 - 1,000 additional questions from the weighted mixed pool.
 
-It checks mathematical correctness, canonical simplified answers, exactly four unique choices, no mathematically equivalent duplicate choices, correct Hard-level metadata and worked-solution availability.
+It checks mathematical correctness, canonical simplified or mixed-number answers, exactly four unique choices, no mathematically equivalent duplicate choices, correct Hard-level metadata and worked-solution availability.
 
 ## Core competition features
 
@@ -70,6 +84,7 @@ It checks mathematical correctness, canonical simplified answers, exactly four u
 - Local game-state persistence
 - Local match history and leaderboard data
 - Responsive browser UI
+- Keyboard calculation working pad for Advanced fractions
 
 ## Browser compatibility
 
@@ -78,6 +93,7 @@ The quiz requires a modern browser with support for:
 - ES6 JavaScript
 - CSS Grid and Flexbox
 - Local Storage API
+- Same-origin iframe access when using the unified launcher
 
 ## Licence
 
