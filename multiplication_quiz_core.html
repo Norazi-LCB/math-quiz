@@ -1,0 +1,2219 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>4-Player Multiplication Match</title>
+  <link rel="stylesheet" href="multiplication_quiz.css">
+<style>
+/* ===== CHALKBOARD SOLUTION MODAL ===== */
+.sol-modal-overlay{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.78);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;padding:1rem;
+}
+.sol-modal-overlay.hidden{display:none}
+.sol-modal-board{
+  background:#16271a;
+  border-radius:16px;
+  padding:1.25rem 1.5rem 1.75rem;
+  width:100%;max-width:420px;
+  border:2px solid #2a4030;
+  box-shadow:inset 0 0 40px rgba(0,0,0,.4),0 20px 60px rgba(0,0,0,.6);
+  font-family:'Segoe UI',system-ui,sans-serif;
+  max-height:90vh;overflow-y:auto;
+}
+.sol-modal-title{
+  text-align:center;font-size:26px;font-weight:900;
+  font-style:italic;margin-bottom:.75rem;letter-spacing:-.5px;
+}
+.sol-modal-problem{
+  display:flex;align-items:center;justify-content:center;
+  gap:8px;font-size:22px;font-weight:800;color:#fff;margin-bottom:.85rem;
+}
+.sol-modal-divider{height:.5px;background:#2a4030;margin:.65rem 0}
+.sol-modal-step{margin-bottom:.75rem}
+.sol-modal-step-lbl{
+  font-size:10px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:#4ade80;margin-bottom:5px;
+}
+.sol-modal-step-math{
+  display:flex;align-items:center;gap:5px;
+  font-size:19px;font-weight:800;color:#fff;flex-wrap:wrap;
+}
+.sm-fr{
+  display:inline-flex;flex-direction:column;
+  align-items:center;vertical-align:middle;margin:0 2px;line-height:1;
+}
+.sm-fr .fn{border-bottom:2.5px solid currentColor;padding:0 4px;font-size:1em;font-weight:800;line-height:1.3}
+.sm-fr .fd{padding:0 4px;font-size:1em;font-weight:800;line-height:1.3}
+.sm-fgrp{display:inline-flex;flex-direction:column;align-items:center}
+.sm-fcircle{
+  font-size:11px;font-weight:800;border:2px solid;border-radius:50%;
+  width:26px;height:26px;
+  display:flex;align-items:center;justify-content:center;margin:2px auto;
+}
+.sm-fcircle.blue{border-color:#60a5fa;color:#60a5fa}
+.sm-fcircle.red{border-color:#f87171;color:#f87171}
+.sm-lcd-ladder{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.sm-lcd-row{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700}
+.sm-lcd-label{
+  width:38px;text-align:right;font-size:10px;font-weight:800;
+  padding-right:5px;border-right:1.5px solid #2a4030;flex-shrink:0;
+}
+.sm-lcd-mult{color:#6b7280;font-weight:700;font-size:12px}
+.sm-lcd-mult.hit{
+  color:#4ade80;background:rgba(74,222,128,.15);
+  border:1.5px solid #4ade80;border-radius:4px;
+  padding:1px 4px;font-weight:900;
+}
+.sm-lcd-arrow{font-size:10px;color:#4ade80;margin-left:2px;white-space:nowrap}
+.sol-modal-next-btn{
+  display:block;margin:1.1rem auto 0;
+  background:#4ade80;color:#14532d;
+  border:none;border-radius:8px;
+  padding:10px 32px;font-size:15px;font-weight:800;
+  cursor:pointer;font-family:'Segoe UI',system-ui,sans-serif;
+}
+.sol-modal-next-btn:hover{background:#86efac}
+</style>
+</head>
+
+<body>
+
+
+  <div class="app-container">
+
+    <h1>Multiplication Match (4 Players)</h1>
+
+    <div id="setup" class="card">
+      <h2>Game Mode</h2>
+      <div id="modeSelection" class="mode-selection">
+        <button class="mode-btn active" data-mode="MULT">✖ Multiply</button>
+        <button class="mode-btn" data-mode="MISSING">🔍 Missing Number</button>
+        <button class="mode-btn" data-mode="MIXED">➕➖➗ Mixed</button>
+        <button class="mode-btn" data-mode="FRAC">🍕 Fractions</button>
+      </div>
+      <div id="fractionLevelSelection" class="level-selection">
+        <button class="level-btn active" data-level="EASY">Easy</button>
+        <button class="level-btn" data-level="MEDIUM">Medium</button>
+        <button class="level-btn" data-level="HARD">Hard</button>
+      </div>
+      <h2>Who will play?</h2>
+      <p id="orderDisplay">Order: </p>
+
+
+      <p style="font-size:13px;color:#4b5563;">
+        Points: 100 base per correct + speed &amp; streak bonuses. Fastest and most accurate wins! 🔥
+      </p>
+
+      <p id="currentPlayerDisplay"></p>
+      <button id="startBtn">GO</button>
+      <button id="adminBtn" class="secondary-btn"
+        style="margin-top: 10px; font-size: 0.9rem; padding: 8px 16px;">Admin</button>
+    </div>
+
+    <div id="game" class="card hidden">
+      <h2 id="gameTitle">Current round</h2>
+      <div id="finishSummary" class="hidden"></div>
+
+      <div id="scoreboard"></div>
+      <div id="fractionHint" class="hidden"></div>
+
+      <p id="readyText" class="hidden">
+        <strong>Current player:</strong>
+        <span id="currentPlayerName"></span>
+      </p>
+
+      <p id="questionSection" class="hidden">
+        <strong id="questionText" class="fade-in"></strong>
+      </p>
+
+      <div class="timer hidden">
+        Time on this question: <span id="timerDisplay">0.0</span> s
+      </div>
+
+      <div id="choices" class="choices hidden"></div>
+
+      <div id="inputArea" class="hidden">
+        <input type="number" id="answerInput" placeholder="?" inputmode="numeric" />
+        <button id="submitAnswerBtn">Submit</button>
+      </div>
+
+      <p id="feedback" class="hidden"></p>
+      <p id="currentTurnDisplay" class="hidden"></p>
+
+      <button id="proceedBtn" class="hidden">GO</button>
+    </div>
+
+    <div id="results" class="card hidden">
+      <h2>Match Results</h2>
+      <div id="winnerBanner"></div>
+      <div class="players-summary" id="resultsTable"></div>
+
+      <button id="showLeaderboardBtn">All-time leaderboard (this device)</button>
+      <button onclick="location.reload()">Play again</button>
+    </div>
+
+    <div id="leaderboard" class="card hidden">
+      <h2>All-time leaderboard</h2>
+      <div id="historyList"></div>
+      <button onclick="document.getElementById('leaderboard').classList.add('hidden')">
+        Close
+      </button>
+    </div>
+
+    <div id="passwordModal" class="card hidden">
+      <h2>Enter Admin Password</h2>
+      <input type="password" id="adminPasswordInput" placeholder="Password" />
+      <div class="modal-buttons" style="margin-top: 15px;">
+        <button id="submitPasswordBtn">Submit</button>
+        <button id="cancelPasswordBtn" class="secondary-btn">Cancel</button>
+      </div>
+    </div>
+
+    <div id="adminPanel" class="card hidden admin-dashboard">
+      <div class="admin-header">
+        <h2>Admin Dashboard</h2>
+        <button class="close-btn"
+          onclick="document.getElementById('adminPanel').classList.add('hidden')">&times;</button>
+      </div>
+
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="tab-history">Match History</button>
+        <button class="tab-btn" data-tab="tab-stats">Player Stats</button>
+        <button class="tab-btn" data-tab="tab-actions">Actions</button>
+      </div>
+
+      <div class="tab-content active" id="tab-history">
+        <div class="table-container">
+          <table id="matchHistoryTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Winner</th>
+                <th>Players</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-stats">
+        <div class="table-container">
+          <table id="playerStatsTable">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Player</th>
+                <th>Matches</th>
+                <th>Wins</th>
+                <th>Win %</th>
+                <th>Avg Pts</th>
+                <th>Accuracy</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-actions">
+        <div class="admin-actions-centered">
+          <p>Manage your competitive history data here.</p>
+          <button id="clearHistoryBtn" style="background: var(--error-color);">Clear All History</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="matchDetailsModal" class="card hidden">
+      <div class="admin-header">
+        <h2>Match Details</h2>
+        <button class="close-btn"
+          onclick="document.getElementById('matchDetailsModal').classList.add('hidden')">&times;</button>
+      </div>
+      <div id="matchDetailsContent">
+        <!-- Player details will be populated here -->
+      </div>
+    </div>
+
+
+    <script>
+      // ========= ADMIN CONFIG =========
+      const GAME_CONFIG = {
+        // Edit players here
+        players: [
+          { name: "Nur Adiva" },
+          { name: "Nur Ayaana" },
+          { name: "Nur Azim" },
+          { name: "Nur Auliya" }
+        ],
+
+        // Times tables for first factor
+        // Times tables for first factor
+        baseTables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        otherMin: 1,
+        otherMax: 12,
+        defaultQuestionsPerPlayer: 7,
+        historyLimit: 10,
+        showLiveTimer: true,
+        autoAdvanceDelayMs: 1600 // after feedback
+      };
+
+      const FRACTION_LEVEL_CONFIG = {
+        EASY: { enabled: true, scoreMultiplier: 1.0, persistentHint: true },
+        MEDIUM: { enabled: true, scoreMultiplier: 1.15, persistentHint: false },
+        HARD: { enabled: false, scoreMultiplier: 1.3, persistentHint: false }
+      };
+
+      // ===========================================
+
+      const setupDiv = document.getElementById('setup');
+      const gameDiv = document.getElementById('game');
+      const resultsDiv = document.getElementById('results');
+      const leaderboardDiv = document.getElementById('leaderboard');
+
+      const startBtn = document.getElementById('startBtn');
+
+      const scoreboardEl = document.getElementById('scoreboard');
+      const currentPlayerNameEl = document.getElementById('currentPlayerName');
+      const questionTextEl = document.getElementById('questionText');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const choicesDiv = document.getElementById('choices');
+      const feedbackEl = document.getElementById('feedback');
+      const proceedBtn = document.getElementById('proceedBtn');
+
+      const winnerBannerEl = document.getElementById('winnerBanner');
+      const resultsTable = document.getElementById('resultsTable');
+      const showLeaderboardBtn = document.getElementById('showLeaderboardBtn');
+      const historyList = document.getElementById('historyList');
+
+      let players = [];
+      let qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+      let currentPlayerIndex = 0;
+      let questionStartTime = null;
+      let timerInterval = null;
+      let matchId = null; // simple random id per session
+
+      let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "FRAC"
+      let fractionLevel = "EASY";
+
+      // ==== Audio for competition vibes ====
+      let audioCtx = null;
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+      }
+      function playBeepCorrect() {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const duration = 0.18;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = 880;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.01);
+        gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration + 0.02);
+      }
+      function playBeepWrong() {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const duration = 0.25;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = 220;
+        osc.type = 'square';
+        gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
+        gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration + 0.02);
+      }
+
+      // ==== Utils ====
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+      }
+
+      function initPlayersFromConfig() {
+        players = (GAME_CONFIG.players || []).map(p => ({
+          name: p.name,
+          score: 0,
+          questionsDone: 0,
+          totalTime: 0,
+          points: 0,       // competitive score
+          correctStreak: 0 // for combo bonus
+        }));
+      }
+
+      function everyoneDone() {
+        return players.every(p => p.questionsDone >= qPerPlayer);
+      }
+
+      function fmtFrac(n, d) {
+        return `${n}/${d}`;
+      }
+
+      // Render "n/d" plain strings as stacked HTML fractions
+      function fmtFracHTML(n, d) {
+        return `<span class="frac"><span class="frac-num">${n}</span><span class="frac-den">${d}</span></span>`;
+      }
+      // Render a mixed number e.g. 2½ as inline HTML
+      function fmtMixedHTML(whole, num, den) {
+        return `<span style="display:inline-flex;align-items:center;gap:1px;font-weight:800">${whole}${fmtFracHTML(num, den)}</span>`;
+      }
+      // Convert any "n/d" patterns in a text string to stacked HTML fractions
+      function fracToHTML(text) {
+        return String(text).replace(/(\d+)\/(\d+)/g, (_, n, d) => fmtFracHTML(n, d));
+      }
+
+      function renderPieDividers(denominator) {
+        let html = "";
+        for (let i = 0; i < denominator; i++) {
+          const deg = (i * 360) / denominator;
+          html += `<div class="pie-divider" style="transform: translateX(-50%) rotate(${deg}deg)"></div>`;
+        }
+        return html;
+      }
+
+      function renderFractionPie(numerator, denominator, showLabel = true) {
+        const angle = (numerator / denominator) * 360;
+        const gradient = `conic-gradient(var(--accent-color) 0deg ${angle}deg, #f1f5f9 ${angle}deg 360deg)`;
+        return `
+          <div class="fraction-hint">
+            ${showLabel ? `<div class="fraction-label">${fmtFrac(numerator, denominator)}</div>` : ''}
+            <div class="fraction-pie" style="background: ${gradient}">
+              ${renderPieDividers(denominator)}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderComparePies(aNum, aDen, bNum, bDen) {
+        const aAngle = (aNum / aDen) * 360;
+        const bAngle = (bNum / bDen) * 360;
+        const aGrad = `conic-gradient(var(--accent-color) 0deg ${aAngle}deg, #f1f5f9 ${aAngle}deg 360deg)`;
+        const bGrad = `conic-gradient(var(--accent-color) 0deg ${bAngle}deg, #f1f5f9 ${bAngle}deg 360deg)`;
+        
+        return `
+          <div class="fraction-hint compare">
+            <div class="fraction-compare-item">
+              <div class="fraction-label">${fmtFrac(aNum, aDen)}</div>
+              <div class="fraction-pie" style="background: ${aGrad}">
+                ${renderPieDividers(aDen)}
+              </div>
+            </div>
+            <div class="fraction-compare-vs">vs</div>
+            <div class="fraction-compare-item">
+              <div class="fraction-label">${fmtFrac(bNum, bDen)}</div>
+              <div class="fraction-pie" style="background: ${bGrad}">
+                ${renderPieDividers(bDen)}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ===== FRACTION HELPERS =====
+      function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+      function lcm(a, b) { return (a * b) / gcd(a, b); }
+      // Parse a fraction string like "3/4" or a plain number to a float
+      function parseFracVal(s) {
+        if (typeof s === 'number') return s;
+        const parts = String(s).split('/');
+        if (parts.length === 2) return Number(parts[0]) / Number(parts[1]);
+        return Number(s);
+      }
+      function simplifyFrac(n, d) {
+        if (n === 0) return [0, 1];
+        const g = gcd(Math.abs(n), Math.abs(d));
+        return [n / g, d / g];
+      }
+
+      // Build 4 MCQ options around a correct fraction result
+      // doSimplify=false → keep the answer in its raw LCD form (medium mode)
+      function makeFracDistractors(correctN, correctD, extraCandidates, doSimplify = true) {
+        const [sN, sD] = doSimplify ? simplifyFrac(correctN, correctD) : [correctN, correctD];
+        const correct = fmtFrac(sN, sD);
+        const correctVal = sN / sD;
+        const choices = new Set([correct]);
+        const vals = new Set([correctVal]);
+
+        function tryAdd(n, d) {
+          if (!n || !d || d <= 0 || n <= 0 || d > 12 || n > d) return;
+          // Keep distractors in same denominator form when not simplifying
+          const [an, ad] = doSimplify ? simplifyFrac(n, d) : [n, d];
+          const v = an / ad;
+          if ([...vals].some(x => Math.abs(x - v) < 1e-9)) return;
+          choices.add(fmtFrac(an, ad));
+          vals.add(v);
+        }
+
+        for (const [n, d] of (extraCandidates || [])) tryAdd(n, d);
+
+        let attempts = 0;
+        while (choices.size < 4 && attempts++ < 80) {
+          const d = doSimplify
+            ? Math.max(2, Math.min(12, correctD + Math.floor(Math.random() * 5) - 2))
+            : correctD; // for medium, keep all distractors in same LCD denominator
+          const n = Math.floor(Math.random() * (d - 1)) + 1;
+          tryAdd(n, d);
+        }
+        return { correct, options: shuffle([...choices]) };
+      }
+
+      // ===== MEDIUM FRACTION GENERATORS =====
+
+      function generateMediumAddSameQuestion() {
+        let d, n1, n2;
+        let attempts = 0;
+        do {
+          d  = Math.floor(Math.random() * 11) + 2;          // 2..12
+          n1 = Math.floor(Math.random() * (d - 1)) + 1;     // 1..d-1
+          n2 = Math.floor(Math.random() * (d - n1)) + 1;    // 1..(d-n1)
+          attempts++;
+        } while ((n1 + n2 > d || n1 + n2 <= 0) && attempts < 40);
+
+        const resN = n1 + n2;
+        const { correct, options } = makeFracDistractors(resN, d, [
+          [resN + 1, d], [resN - 1, d],
+          [n1 * n2, d],
+          [n1 + n2, 2 * d],    // "add denoms too" classic mistake
+          [resN, d + 1]
+        ]);
+        return {
+          correct, options, type: 'mcq',
+          questionText: `${fmtFrac(n1, d)} + ${fmtFrac(n2, d)} = ?`,
+          solution: buildSameDenomSolution(n1, n2, d, 'add'),
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'addSame' }
+        };
+      }
+
+      function generateMediumSubSameQuestion() {
+        let d, n1, n2;
+        let attempts = 0;
+        do {
+          d  = Math.floor(Math.random() * 11) + 2;           // 2..12
+          n1 = Math.floor(Math.random() * (d - 1)) + 2;      // 2..d-1
+          n2 = Math.floor(Math.random() * (n1 - 1)) + 1;     // 1..n1-1
+          attempts++;
+        } while (n1 <= n2 && attempts < 40);
+
+        const resN = n1 - n2;
+        const { correct, options } = makeFracDistractors(resN, d, [
+          [resN + 1, d], [resN - 1 > 0 ? resN - 1 : resN + 2, d],
+          [n1, d], [n2, d]
+        ]);
+        return {
+          correct, options, type: 'mcq',
+          questionText: `${fmtFrac(n1, d)} − ${fmtFrac(n2, d)} = ?`,
+          solution: buildSameDenomSolution(n1, n2, d, 'sub'),
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'subSame' }
+        };
+      }
+
+      // Build exactly 4 MCQ options for medium diff-denom questions.
+      // correct = simplified form of resN/lcd.
+      // One guaranteed distractor = the unsimplified resN/lcd (a "didn't simplify" trap).
+      // Other two = plausible wrong values (off-by-one in LCD, classic mistakes).
+      function makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2) {
+        const [sN, sD] = simplifyFrac(resN, lcd);
+        const correct = fmtFrac(sN, sD);
+        const correctVal = sN / sD;
+        const alreadySimplified = (sN === resN && sD === lcd);
+
+        // displaySet tracks strings (so unsimplified trap can coexist with correct even though same value)
+        const displaySet = new Set([correct]);
+        // usedVals tracks numeric values of *wrong* options to avoid duplicates
+        const usedVals = new Set();
+
+        // Seed unsimplified form as a trap distractor (shown literally, not reduced)
+        if (!alreadySimplified) {
+          displaySet.add(fmtFrac(resN, lcd));
+          // note: don't add correctVal to usedVals — this trap has the same value on purpose
+        }
+
+        function tryFrac(n, d) {
+          if (displaySet.size >= 4) return;
+          if (!n || !d || d <= 0 || n <= 0 || n >= d) return;
+          const [an, ad] = simplifyFrac(n, d);
+          const v = an / ad;
+          if (Math.abs(v - correctVal) < 1e-9) return;  // skip correct value
+          if ([...usedVals].some(x => Math.abs(x - v) < 1e-9)) return;
+          displaySet.add(fmtFrac(an, ad));
+          usedVals.add(v);
+        }
+
+        // Priority distractors
+        tryFrac(resN + 1, lcd);
+        tryFrac(resN - 1, lcd);
+        tryFrac(n1 + n2, d1 + d2);  // "add num and denom" classic mistake
+        tryFrac(resN + 2, lcd);
+        tryFrac(resN - 2, lcd);
+        tryFrac(n1 + n2, lcd);       // forgot to convert one fraction
+
+        // Pad with random nearby values if still short
+        let attempts = 0;
+        while (displaySet.size < 4 && attempts++ < 100) {
+          const offset = (Math.floor(Math.random() * 9) - 4) || 5;
+          tryFrac(resN + offset, lcd);
+        }
+
+        // Always exactly 4
+        const options = shuffle([...displaySet].slice(0, 4));
+        return { correct, options };
+      }
+
+      // ===== SOLUTION BUILDERS =====
+      // Returns an HTML string showing step-by-step working for wrong-answer feedback.
+
+      function buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, op) {
+        const f1 = lcd / d1, f2 = lcd / d2;
+        const conv1 = n1 * f1, conv2 = n2 * f2;
+        const [sN, sD] = simplifyFrac(resN, lcd);
+        const sym  = op === 'add' ? '+' : '−';
+        const word = op === 'add' ? 'Add' : 'Subtract';
+        const needSimplify = sN !== resN || sD !== lcd;
+        return (
+          `<div class="solution-box"><div class="solution-steps">` +
+          `<div class="step"><span class="step-num">1</span>Find LCD of ${d1} and ${d2}: <strong>LCD = ${lcd}</strong></div>` +
+          `<div class="step"><span class="step-num">2</span>Convert: ${fmtFracHTML(n1,d1)} × <sup>${f1}</sup>⁄<sub>${f1}</sub> = ${fmtFracHTML(conv1,lcd)}  |  ${fmtFracHTML(n2,d2)} × <sup>${f2}</sup>⁄<sub>${f2}</sub> = ${fmtFracHTML(conv2,lcd)}</div>` +
+          `<div class="step"><span class="step-num">3</span>${word}: ${fmtFracHTML(conv1,lcd)} ${sym} ${fmtFracHTML(conv2,lcd)} = ${fmtFracHTML(resN,lcd)}</div>` +
+          (needSimplify
+            ? `<div class="step"><span class="step-num">4</span>Simplify: ${fmtFracHTML(resN,lcd)} ÷ ${gcd(resN,lcd)} = ${fmtFracHTML(sN,sD)}</div>`
+            : '') +
+          `</div></div>`
+        );
+      }
+
+      function buildSameDenomSolution(n1, n2, d, op) {
+        const resN = op === 'add' ? n1 + n2 : n1 - n2;
+        const [sN, sD] = simplifyFrac(resN, d);
+        const sym  = op === 'add' ? '+' : '−';
+        const word = op === 'add' ? 'add' : 'subtract';
+        const needSimplify = sN !== resN || sD !== d;
+        return (
+          `<div class="solution-box"><div class="solution-steps">` +
+          `<div class="step"><span class="step-num">1</span>Same denominator — ${word} numerators: ${fmtFracHTML(n1,d)} ${sym} ${fmtFracHTML(n2,d)} = ${fmtFracHTML(resN,d)}</div>` +
+          (needSimplify
+            ? `<div class="step"><span class="step-num">2</span>Simplify: ${fmtFracHTML(resN,d)} ÷ ${gcd(resN,d)} = ${fmtFracHTML(sN,sD)}</div>`
+            : '') +
+          `</div></div>`
+        );
+      }
+
+      function buildCompareSolution(n1, d1, n2, d2) {
+        const cross1 = n1 * d2, cross2 = n2 * d1;
+        const rel = cross1 > cross2 ? '>' : '<';
+        const bigFrac = cross1 > cross2 ? fmtFracHTML(n1,d1) : fmtFracHTML(n2,d2);
+        return (
+          `<div class="solution-box"><div class="solution-steps">` +
+          `<div class="step"><span class="step-num">1</span>` +
+          `Cross-multiply — ${fmtFracHTML(n1,d1)} gets ${n1}×${d2} = <strong>${cross1}</strong>` +
+          `&emsp;${fmtFracHTML(n2,d2)} gets ${n2}×${d1} = <strong>${cross2}</strong></div>` +
+          `<div class="step"><span class="step-num">2</span>` +
+          `${cross1} ${rel} ${cross2}, so the larger fraction is ${bigFrac}</div>` +
+          `</div></div>`
+        );
+      }
+
+      function generateMediumAddDiffQuestion() {
+        let d1, d2, n1, n2, lcd, resN, attempts = 0;
+        do {
+          d1 = Math.floor(Math.random() * 11) + 2;  // 2..12
+          d2 = Math.floor(Math.random() * 11) + 2;  // 2..12
+          lcd = lcm(d1, d2);
+          n1 = Math.floor(Math.random() * (d1 - 1)) + 1;  // 1..d1-1
+          n2 = Math.floor(Math.random() * (d2 - 1)) + 1;  // 1..d2-1
+          resN = n1 * (lcd / d1) + n2 * (lcd / d2);
+          attempts++;
+        } while ((d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) && attempts < 80);
+
+        if (d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) return generateMediumAddDiffQuestion();
+
+        const { correct, options } = makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2);
+        return {
+          correct, options, type: 'mcq',
+          questionText: `${fmtFrac(n1, d1)} + ${fmtFrac(n2, d2)} = ?`,
+          solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'add'),
+          solutionData: { n1, d1, n2, d2, lcd, resN, op: 'add' },
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'addDiff' }
+        };
+      }
+
+      function generateMediumSubDiffQuestion() {
+        let d1, d2, n1, n2, lcd, resN, attempts = 0;
+        do {
+          d1 = Math.floor(Math.random() * 11) + 2;  // 2..12
+          d2 = Math.floor(Math.random() * 11) + 2;  // 2..12
+          lcd = lcm(d1, d2);
+          n1 = Math.floor(Math.random() * (d1 - 1)) + 1;  // 1..d1-1
+          n2 = Math.floor(Math.random() * (d2 - 1)) + 1;  // 1..d2-1
+          resN = n1 * (lcd / d1) - n2 * (lcd / d2);
+          attempts++;
+        } while ((d1 === d2 || lcd === d1 || lcd === d2 || resN <= 0 || resN >= lcd) && attempts < 80);
+
+        if (d1 === d2 || lcd === d1 || lcd === d2 || resN <= 0 || resN >= lcd) return generateMediumSubDiffQuestion();
+
+        const { correct, options } = makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2);
+        return {
+          correct, options, type: 'mcq',
+          questionText: `${fmtFrac(n1, d1)} − ${fmtFrac(n2, d2)} = ?`,
+          solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'sub'),
+          solutionData: { n1, d1, n2, d2, lcd, resN, op: 'sub' },
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'subDiff' }
+        };
+      }
+
+      function generateMediumCompareQuestion() {
+        // Different num & denom — requires cross-multiplication, no diagram hint
+        let n1, d1, n2, d2, attempts = 0;
+        do {
+          d1 = Math.floor(Math.random() * 11) + 2;           // 2..12
+          d2 = Math.floor(Math.random() * 11) + 2;
+          n1 = Math.floor(Math.random() * (d1 - 1)) + 1;
+          n2 = Math.floor(Math.random() * (d2 - 1)) + 1;
+          attempts++;
+        } while (
+          (d1 === d2 || n1 === n2 || Math.abs(n1 / d1 - n2 / d2) < 0.06) && attempts < 60
+        );
+
+        const val1 = n1 / d1, val2 = n2 / d2;
+        const correct = val1 > val2 ? fmtFrac(n1, d1) : fmtFrac(n2, d2);
+        return {
+          correct,
+          options: shuffle([fmtFrac(n1, d1), fmtFrac(n2, d2)]),
+          type: 'mcq',
+          questionText: `Which fraction is bigger?<br>${fmtFrac(n1, d1)}  or  ${fmtFrac(n2, d2)}`,
+          solution: buildCompareSolution(n1, d1, n2, d2),
+          solutionData: { type: 'compare', n1, d1, n2, d2 },
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'compare' }
+        };
+      }
+
+      function buildMixedToImproperSolution(whole, num, den) {
+        const newNum = whole * den + num;
+        return (
+          `<div class="solution-box"><div class="solution-steps">` +
+          `<div class="step"><span class="step-num">1</span>Multiply whole × denominator: ${whole} × ${den} = <strong>${whole * den}</strong></div>` +
+          `<div class="step"><span class="step-num">2</span>Add the numerator: ${whole * den} + ${num} = <strong>${newNum}</strong></div>` +
+          `<div class="step"><span class="step-num">3</span>Write over same denominator: ${fmtFracHTML(newNum, den)}</div>` +
+          `</div></div>`
+        );
+      }
+
+      function generateMediumMixedToImproperQuestion() {
+        const den   = Math.floor(Math.random() * 8) + 2;          // 2..9
+        const num   = Math.floor(Math.random() * (den - 1)) + 1;  // 1..den-1
+        const whole = Math.floor(Math.random() * 4) + 1;          // 1..4
+        const newNum = whole * den + num;
+        const correct = fmtFrac(newNum, den);
+
+        const choices  = new Set([correct]);
+        const usedVals = new Set([newNum / den]);
+
+        function tryFrac(n, d) {
+          if (!n || !d || d <= 0 || n <= 0) return;
+          const v = n / d;
+          if ([...usedVals].some(x => Math.abs(x - v) < 1e-9)) return;
+          choices.add(fmtFrac(n, d));
+          usedVals.add(v);
+        }
+
+        // Seeded distractors covering classic mistakes
+        tryFrac(whole + num, den);        // forgot to multiply: just added whole+num
+        tryFrac(newNum + 1, den);          // off by 1
+        tryFrac(newNum - 1, den);          // off by 1
+        tryFrac(whole * num + den, den);   // swapped num/den in formula
+        tryFrac(newNum + 2, den);
+
+        let attempts = 0;
+        while (choices.size < 4 && attempts++ < 60) {
+          const offset = (Math.floor(Math.random() * 7) - 3) || 4;
+          tryFrac(newNum + offset, den);
+        }
+
+        return {
+          correct,
+          options: shuffle([...choices].slice(0, 4)),
+          type: 'mcq',
+          questionText: `Convert to an improper fraction:<br>${fmtMixedHTML(whole, num, den)}`,
+          solution: buildMixedToImproperSolution(whole, num, den),
+          solutionData: { type: 'mixedToImproper', whole, num, den, newNum },
+          meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'mixedToImproper' }
+        };
+      }
+
+      function generateMediumFractionQuestion() {
+        // Mix: LCD add/sub, compare, and mixed-number → improper
+        const types = [
+          "addDiff", "addDiff", "addDiff",
+          "subDiff", "subDiff", "subDiff",
+          "compare", "compare",
+          "mixedToImproper", "mixedToImproper"
+        ];
+        switch (types[Math.floor(Math.random() * types.length)]) {
+          case "addDiff":         return generateMediumAddDiffQuestion();
+          case "subDiff":         return generateMediumSubDiffQuestion();
+          case "compare":         return generateMediumCompareQuestion();
+          case "mixedToImproper": return generateMediumMixedToImproperQuestion();
+          default:                return generateMediumAddDiffQuestion();
+        }
+      }
+
+      // Fraction Generators
+      function generateFractionQuestion(level) {
+        if (level === "MEDIUM") return generateMediumFractionQuestion();
+
+        const types = ["identify", "equivalent", "compare", "simplify"];
+        const selectedType = types[Math.floor(Math.random() * types.length)];
+
+        switch (selectedType) {
+          case "identify": return generateEasyIdentifyQuestion();
+          case "equivalent": return generateEasyEquivalentQuestion();
+          case "compare": return generateEasyCompareQuestion();
+          case "simplify": return generateEasySimplifyQuestion();
+          default: return generateEasyIdentifyQuestion();
+        }
+      }
+
+      function generateEasyIdentifyQuestion() {
+        const den = Math.floor(Math.random() * 7) + 2; // 2..8
+        const num = Math.floor(Math.random() * (den - 1)) + 1; // 1..den-1
+        const correct = fmtFrac(num, den);
+        const correctVal = num / den;
+        
+        const choices = new Set([correct]);
+        const values = new Set([correctVal]);
+
+        while (choices.size < 4) {
+          const d = Math.floor(Math.random() * 7) + 2;
+          const n = Math.floor(Math.random() * (d - 1)) + 1;
+          const val = n / d;
+          if (![...values].some(v => Math.abs(v - val) < 1e-9)) {
+            choices.add(fmtFrac(n, d));
+            values.add(val);
+          }
+        }
+        return {
+          correct,
+          options: shuffle([...choices]),
+          type: 'mcq',
+          questionText: "What fraction is shaded?",
+          visual: { kind: 'pie', numerator: num, denominator: den, hideLabel: true },
+          meta: { mode: 'FRAC', level: 'EASY', subtype: 'identify' }
+        };
+      }
+
+      function generateEasyEquivalentQuestion() {
+        // Pairs like 1/2 = 2/4, 2/4 = 1/2, 1/3 = 2/6, 3/6 = 1/2
+        const pairs = [
+          { a: [1, 2], b: [2, 4] },
+          { a: [1, 2], b: [3, 6] },
+          { a: [1, 3], b: [2, 6] },
+          { a: [1, 2], b: [4, 8] },
+          { a: [2, 3], b: [4, 6] }
+        ];
+        const pair = pairs[Math.floor(Math.random() * pairs.length)];
+        const useAFirst = Math.random() < 0.5;
+        const qFrac = useAFirst ? pair.a : pair.b;
+        const ansFrac = useAFirst ? pair.b : pair.a;
+
+        const correct = fmtFrac(ansFrac[0], ansFrac[1]);
+        const correctVal = ansFrac[0] / ansFrac[1];
+        const qVal = qFrac[0] / qFrac[1];
+
+        const choices = new Set([correct]);
+        const values = new Set([correctVal, qVal]);
+
+        while (choices.size < 4) {
+          const d = Math.floor(Math.random() * 7) + 2;
+          const n = Math.floor(Math.random() * (d - 1)) + 1;
+          const val = n / d;
+          if (![...values].some(v => Math.abs(v - val) < 1e-9)) {
+            choices.add(fmtFrac(n, d));
+            values.add(val);
+          }
+        }
+
+        return {
+          correct,
+          options: shuffle([...choices]),
+          type: 'mcq',
+          questionText: `Which fraction equals ${fmtFrac(qFrac[0], qFrac[1])}?`,
+          visual: { kind: 'pie', numerator: qFrac[0], denominator: qFrac[1] },
+          meta: { mode: 'FRAC', level: 'EASY', subtype: 'equivalent' }
+        };
+      }
+
+      function generateEasyCompareQuestion() {
+        const type = Math.random() < 0.5 ? 'sameDen' : 'sameNum';
+        let n1, d1, n2, d2;
+
+        if (type === 'sameDen') {
+          d1 = d2 = Math.floor(Math.random() * 6) + 3; // 3..8
+          n1 = Math.floor(Math.random() * (d1 - 1)) + 1;
+          n2 = n1;
+          while (n2 === n1) n2 = Math.floor(Math.random() * (d1 - 1)) + 1;
+        } else {
+          n1 = n2 = Math.floor(Math.random() * 3) + 1; // 1..3
+          d1 = Math.floor(Math.random() * 5) + 4; // 4..8
+          d2 = d1;
+          while (d2 === d1) d2 = Math.floor(Math.random() * 5) + 4;
+        }
+
+        const val1 = n1 / d1;
+        const val2 = n2 / d2;
+        const correct = val1 > val2 ? fmtFrac(n1, d1) : fmtFrac(n2, d2);
+
+        return {
+          correct,
+          options: [fmtFrac(n1, d1), fmtFrac(n2, d2)],
+          type: 'mcq',
+          questionText: "Which fraction is bigger?",
+          visual: {
+            kind: 'comparePies',
+            left: { numerator: n1, denominator: d1 },
+            right: { numerator: n2, denominator: d2 }
+          },
+          meta: { mode: 'FRAC', level: 'EASY', subtype: 'compare' }
+        };
+      }
+
+      function generateEasySimplifyQuestion() {
+        const set = [
+          { q: [2, 4], a: [1, 2] },
+          { q: [3, 6], a: [1, 2] },
+          { q: [4, 8], a: [1, 2] },
+          { q: [2, 6], a: [1, 3] },
+          { q: [2, 8], a: [1, 4] }
+        ];
+        const item = set[Math.floor(Math.random() * set.length)];
+        const correct = fmtFrac(item.a[0], item.a[1]);
+        const correctVal = item.a[0] / item.a[1];
+        const qVal = item.q[0] / item.q[1];
+        const choices = new Set([correct]);
+        const values = new Set([correctVal, qVal]);
+
+        while (choices.size < 4) {
+          const d = Math.floor(Math.random() * 5) + 2;
+          const n = Math.floor(Math.random() * (d - 1)) + 1;
+          const val = n / d;
+          if (![...values].some(v => Math.abs(v - val) < 1e-9)) {
+            choices.add(fmtFrac(n, d));
+            values.add(val);
+          }
+        }
+
+        return {
+          correct,
+          options: shuffle([...choices]),
+          type: 'mcq',
+          questionText: `Simplify ${fmtFrac(item.q[0], item.q[1])}:`,
+          visual: { kind: 'pie', numerator: item.q[0], denominator: item.q[1] },
+          meta: { mode: 'FRAC', level: 'EASY', subtype: 'simplify' }
+        };
+      }
+
+      function getNextPlayerIndex(startAt) {
+        const total = players.length;
+        for (let offset = 0; offset < total; offset++) {
+          const idx = (startAt + offset) % total;
+          if (players[idx].questionsDone < qPerPlayer) return idx;
+        }
+        return null;
+      }
+
+      function startTimer() {
+        if (!GAME_CONFIG.showLiveTimer) {
+          timerDisplay.textContent = "–";
+        } else {
+          timerDisplay.textContent = "0.0";
+        }
+        questionStartTime = performance.now();
+        if (timerInterval) clearInterval(timerInterval);
+        if (GAME_CONFIG.showLiveTimer) {
+          timerInterval = setInterval(() => {
+            const elapsed = (performance.now() - questionStartTime) / 1000;
+            timerDisplay.textContent = elapsed.toFixed(1);
+          }, 100);
+        }
+      }
+
+      function stopTimer() {
+        if (!questionStartTime) return 0;
+        const elapsed = (performance.now() - questionStartTime) / 1000;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        questionStartTime = null;
+        return elapsed;
+      }
+
+      // Generate a math question based on currentMode
+      function generateQuestion() {
+        if (currentMode === "FRAC") {
+          return generateFractionQuestion(fractionLevel);
+        }
+
+        let mode = currentMode;
+        if (mode === "MIXED") {
+          const types = ["ADD", "SUB", "DIV"];
+          mode = types[Math.floor(Math.random() * types.length)];
+        }
+
+        if (mode === "MISSING") {
+          const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
+          const missingMode = missingTypes[Math.floor(Math.random() * missingTypes.length)];
+
+          let correct, questionText, distractorRange;
+
+          if (missingMode === "MULT") {
+            const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+              ? GAME_CONFIG.baseTables : [2];
+            const a = baseList[Math.floor(Math.random() * baseList.length)];
+            const bMin = GAME_CONFIG.otherMin ?? 1;
+            const bMax = GAME_CONFIG.otherMax ?? 12;
+            const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+            const product = a * b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ × ${b} = ${product}` : `${a} × ___ = ${product}`;
+            distractorRange = 4;
+          } else if (missingMode === "ADD") {
+            // a + b = sum, hide either a or b
+            const a = Math.floor(Math.random() * 50) + 5;  // 5..54
+            const b = Math.floor(Math.random() * 50) + 5;  // 5..54
+            const sum = a + b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ + ${b} = ${sum}` : `${a} + ___ = ${sum}`;
+            distractorRange = 5;
+          } else if (missingMode === "SUB") {
+            // a - b = diff, hide either a or b
+            const diff = Math.floor(Math.random() * 30) + 1; // 1..30
+            const b = Math.floor(Math.random() * 30) + 1;    // 1..30
+            const a = diff + b;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : b;
+            questionText = hideFirst ? `___ − ${b} = ${diff}` : `${a} − ___ = ${diff}`;
+            distractorRange = 5;
+          } else { // DIV
+            // a ÷ b = quotient, hide either a or quotient
+            const b = Math.floor(Math.random() * 11) + 2;       // 2..12
+            const quotient = Math.floor(Math.random() * 11) + 2; // 2..12
+            const a = b * quotient;
+            const hideFirst = Math.random() < 0.5;
+            correct = hideFirst ? a : quotient;
+            questionText = hideFirst ? `___ ÷ ${b} = ${quotient}` : `${a} ÷ ${b} = ___`;
+            distractorRange = 4;
+          }
+
+          const choices = new Set([correct]);
+          while (choices.size < 4) {
+            let offset = Math.floor(Math.random() * (distractorRange * 2 + 1)) - distractorRange;
+            if (offset === 0) offset = distractorRange + 1;
+            const cand = correct + offset;
+            if (cand > 0) choices.add(cand);
+          }
+          return { correct, options: shuffle([...choices]), type: 'mcq', questionText };
+        }
+
+        if (mode === "ADD") {
+          // Addition: 2 digits + 2 digits (max ~99+99)
+          const a = Math.floor(Math.random() * 90) + 10; // 10..99
+          const b = Math.floor(Math.random() * 90) + 10; // 10..99
+          return { a, b, correct: a + b, operator: '+', type: 'input' };
+        }
+        else if (mode === "SUB") {
+          // Subtraction: a (max 100), b < a. result > 0.
+          const a = Math.floor(Math.random() * 98) + 3; // 3..100
+          const b = Math.floor(Math.random() * (a - 2)) + 1; // 1..a-1
+          return { a, b, correct: a - b, operator: '−', type: 'input' };
+        }
+        else if (mode === "DIV") {
+          // Division: Inverse multiplication
+          const ans = Math.floor(Math.random() * 11) + 2; // 2..12
+          const factor = Math.floor(Math.random() * 11) + 2; // 2..12
+          const a = ans * factor; // Big number
+          const b = factor;
+
+          // Distractors
+          const correct = ans;
+          const choices = new Set([correct]);
+          while (choices.size < 4) {
+            let offset = Math.floor(Math.random() * 5) - 2;
+            if (offset === 0) offset = 3;
+            const val = correct + offset;
+            if (val > 0) choices.add(val);
+          }
+          return { a, b, correct, operator: '÷', options: shuffle([...choices]), type: 'mcq' };
+        }
+
+        // MULT (Default)
+        const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+          ? GAME_CONFIG.baseTables
+          : [2];
+        const a = baseList[Math.floor(Math.random() * baseList.length)];
+        const bMin = GAME_CONFIG.otherMin ?? 1;
+        const bMax = GAME_CONFIG.otherMax ?? 12;
+        const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+
+        const correct = a * b;
+        const choices = new Set([correct]);
+        while (choices.size < 4) {
+          let offset = Math.floor(Math.random() * 7) - 3; // -3..3
+          if (offset === 0) offset = 4;
+          const cand = correct + offset * a;
+          if (cand > 0) choices.add(cand);
+        }
+        return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq' };
+      }
+
+      function showPlayerReady() {
+        const player = players[currentPlayerIndex];
+        document.getElementById('gameTitle').textContent = `${player.name}'s Turn Now`;
+        document.getElementById('currentTurnDisplay').textContent = `${player.name}'s Turn Now`;
+        document.getElementById('currentTurnDisplay').classList.remove('hidden');
+        document.getElementById('readyText').classList.add('hidden');
+        document.getElementById('questionSection').classList.add('hidden');
+        document.querySelector('.timer').classList.add('hidden');
+        choicesDiv.classList.add('hidden');
+        document.getElementById('inputArea').classList.add('hidden');
+        feedbackEl.classList.add('hidden');
+        document.getElementById('fractionHint').classList.add('hidden');
+        proceedBtn.classList.remove('hidden');
+      }
+
+      function renderScoreboard() {
+        // Sort by points desc, then totalTime asc
+        const sorted = [...players].sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          return a.totalTime - b.totalTime;
+        });
+
+        // Find the current player: the one with smallest index among not finished
+        const notFinished = players.filter(p => p.questionsDone < qPerPlayer);
+        const currentPlayer = notFinished.length > 0 ? notFinished.reduce((min, p) => players.indexOf(p) < players.indexOf(min) ? p : min) : null;
+
+        scoreboardEl.innerHTML = "";
+        sorted.forEach((p, index) => {
+          const rank = index + 1;
+          const div = document.createElement('div');
+          div.className = "sb-player";
+          if (currentPlayer && p.name === currentPlayer.name) {
+            div.classList.add('sb-player-current');
+          }
+
+          const nameEl = document.createElement('div');
+          nameEl.className = "sb-name";
+          nameEl.innerHTML = `<span>${p.name}</span> <span class="sb-rank-badge">#${rank}</span>`;
+
+          const ptsEl = document.createElement('div');
+          ptsEl.className = "sb-points";
+          ptsEl.textContent = `${p.points} pts`;
+
+          const metaEl = document.createElement('div');
+          metaEl.className = "sb-meta";
+          const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
+          metaEl.textContent = `Correct: ${p.score}/${p.questionsDone} • Avg time: ${avg}s`;
+
+          div.appendChild(nameEl);
+          div.appendChild(ptsEl);
+          div.appendChild(metaEl);
+
+          scoreboardEl.appendChild(div);
+        });
+      }
+
+      function showQuestion() {
+        const player = players[currentPlayerIndex];
+
+        if (player.questionsDone >= qPerPlayer) {
+          document.getElementById('finishSummary').innerHTML = `
+        <p>${player.name} finished all questions!</p>
+        <p>Points: ${player.points}</p>
+        <p>Correct: ${player.score}/${qPerPlayer}</p>
+        <p>Avg time: ${(player.totalTime / qPerPlayer).toFixed(2)}s</p>
+      `;
+          document.getElementById('finishSummary').classList.remove('hidden');
+          document.getElementById('currentTurnDisplay').textContent = `Next: ${players[(currentPlayerIndex + 1) % players.length].name}'s Turn Now`;
+          document.getElementById('currentTurnDisplay').classList.remove('hidden');
+          proceedBtn.classList.remove('hidden');
+          document.getElementById('questionSection').classList.add('hidden');
+          document.querySelector('.timer').classList.add('hidden');
+          choicesDiv.classList.add('hidden');
+          document.getElementById('inputArea').classList.add('hidden');
+          feedbackEl.classList.add('hidden');
+          document.getElementById('fractionHint').classList.add('hidden');
+          return;
+        }
+
+        renderScoreboard();
+
+        const current = players[currentPlayerIndex];
+
+        document.getElementById('gameTitle').textContent = 'Question';
+        document.getElementById('currentTurnDisplay').classList.add('hidden');
+        document.getElementById('readyText').classList.add('hidden');
+        document.getElementById('questionSection').classList.remove('hidden');
+        if (GAME_CONFIG.showLiveTimer) {
+          document.querySelector('.timer').classList.remove('hidden');
+        }
+
+        feedbackEl.classList.remove('hidden');
+        proceedBtn.classList.add('hidden');
+
+        const fractionHintEl = document.getElementById('fractionHint');
+        const q = generateQuestion();
+
+        if (currentMode === "FRAC" && q.visual) {
+          fractionHintEl.classList.remove('hidden');
+          if (q.visual.kind === 'bar' || q.visual.kind === 'pie') {
+            // Hide label if Identify, Simplify, or Equivalent (redundant)
+            const showLabel = !['identify', 'simplify', 'equivalent'].includes(q.meta.subtype);
+            fractionHintEl.innerHTML = renderFractionPie(q.visual.numerator, q.visual.denominator, showLabel);
+          } else if (q.visual.kind === 'compareBars' || q.visual.kind === 'comparePies') {
+            fractionHintEl.innerHTML = renderComparePies(
+              q.visual.left.numerator, q.visual.left.denominator,
+              q.visual.right.numerator, q.visual.right.denominator
+            );
+          }
+        } else {
+          fractionHintEl.classList.add('hidden');
+          fractionHintEl.innerHTML = "";
+        }
+
+        questionTextEl.innerHTML = fracToHTML(q.questionText || `${q.a} ${q.operator} ${q.b} = ?`);
+        questionTextEl.classList.remove('fade-in');
+        void questionTextEl.offsetWidth;
+        questionTextEl.classList.add('fade-in');
+
+        choicesDiv.innerHTML = "";
+        feedbackEl.textContent = "";
+        gameDiv.classList.remove('correct-flash', 'wrong-shake');
+
+        // Setup UI based on type
+        if (q.type === 'mcq') {
+          choicesDiv.classList.remove('hidden');
+          document.getElementById('inputArea').classList.add('hidden');
+
+          q.options.forEach(val => {
+            const btn = document.createElement('button');
+            btn.innerHTML = fracToHTML(val);
+            btn.onclick = () => {
+              const timeTaken = stopTimer();
+              handleAnswer(current, val, q.correct, timeTaken, q);
+            };
+            choicesDiv.appendChild(btn);
+          });
+        } else {
+          // Input mode
+          choicesDiv.classList.add('hidden');
+          const inputArea = document.getElementById('inputArea');
+          inputArea.classList.remove('hidden');
+
+          const input = document.getElementById('answerInput');
+          input.value = "";
+          input.focus();
+
+          // Define handler for this question
+          const submitHandler = () => {
+            const val = parseInt(input.value);
+            if (isNaN(val)) return; // ignore empty
+            const timeTaken = stopTimer();
+            handleAnswer(current, val, q.correct, timeTaken, q);
+
+            // cleanup
+            document.getElementById('submitAnswerBtn').onclick = null;
+            input.onkeydown = null;
+          };
+
+          document.getElementById('submitAnswerBtn').onclick = submitHandler;
+          input.onkeydown = (e) => {
+            if (e.key === "Enter") submitHandler();
+          };
+        }
+
+        startTimer();
+      }
+
+      function getScoreMultiplier() {
+        if (currentMode === "FRAC") {
+          return FRACTION_LEVEL_CONFIG[fractionLevel]?.scoreMultiplier || 1.0;
+        }
+        return 1.0;
+      }
+
+      function handleAnswer(player, chosen, correct, timeTaken, q) {
+        // Disable controls
+        const buttons = choicesDiv.querySelectorAll('button');
+        buttons.forEach(b => b.disabled = true);
+        document.getElementById('submitAnswerBtn').disabled = true;
+        document.getElementById('answerInput').disabled = true;
+
+        player.questionsDone += 1;
+        player.totalTime += timeTaken;
+
+        let basePoints = 0;
+        let speedBonus = 0;
+        let streakBonus = 0;
+        let advanceDelay = GAME_CONFIG.autoAdvanceDelayMs;
+
+        if (chosen === correct) {
+          player.score += 1;
+          player.correctStreak += 1;
+
+          basePoints = 100;
+          speedBonus = Math.max(0, Math.round(50 - timeTaken * 5));
+          if (player.correctStreak >= 2) {
+            streakBonus = player.correctStreak * 10;
+          }
+          const multiplier = getScoreMultiplier();
+          const totalGain = Math.round((basePoints + speedBonus + streakBonus) * multiplier);
+          player.points += totalGain;
+
+          feedbackEl.textContent =
+            `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(1)})`;
+          feedbackEl.style.color = "#16a34a";
+
+          gameDiv.classList.remove('correct-flash');
+          void gameDiv.offsetWidth;
+          gameDiv.classList.add('correct-flash');
+          playBeepCorrect();
+        } else {
+          // Wrong answer — 20 s to read the explanation
+          player.correctStreak = 0;
+          advanceDelay = null;
+
+          // Detect "forgot to simplify" vs plain wrong
+          const isFrac = currentMode === 'FRAC';
+          const chosenVal  = parseFracVal(chosen);
+          const correctVal = parseFracVal(correct);
+          const forgotSimplify = isFrac && Math.abs(chosenVal - correctVal) < 1e-9;
+
+          let html = '';
+          if (forgotSimplify) {
+            html =
+              `❌ Almost — but you need to simplify!<br>` +
+              `<span style="font-size:1.1em">${fracToHTML(chosen)} = ${fracToHTML(correct)}</span><br>` +
+              `<small style="color:#6b7280">Always reduce the fraction to its lowest terms.</small>`;
+          } else if (isFrac) {
+            // Work out whether the correct answer is simplified at all (check gcd)
+            const parts = String(correct).split('/');
+            const isSimplified = parts.length === 2
+              ? gcd(Number(parts[0]), Number(parts[1])) === 1
+              : true;
+            const isCompare = q?.meta?.subtype === 'compare';
+            html =
+              `❌ Incorrect. Correct answer: <span style="font-size:1.1em">${fracToHTML(correct)}</span><br>` +
+              (!isCompare && isSimplified
+                ? `<small style="color:#6b7280">💡 Remember: always simplify your answer to lowest terms.</small>`
+                : '');
+          } else {
+            html = `❌ Incorrect. Correct answer: <strong>${correct}</strong>`;
+          }
+
+          if (isFrac && q?.solution) html += q.solution;
+          feedbackEl.innerHTML = html;
+          feedbackEl.style.color = "#dc2626";
+
+          // For MEDIUM diff-denom wrong answers → chalkboard modal handles everything
+          if (isFrac && fractionLevel === 'MEDIUM' && q?.solutionData) {
+            feedbackEl.innerHTML = '';
+            feedbackEl.classList.add('hidden');
+            showChalkboardModal(q, () => {
+              document.getElementById('submitAnswerBtn').disabled = false;
+              document.getElementById('answerInput').disabled = false;
+              showQuestion();
+            });
+          } else {
+            // Manual-advance button
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Next →';
+            nextBtn.className = 'next-btn';
+            nextBtn.onclick = () => {
+              document.getElementById('submitAnswerBtn').disabled = false;
+              document.getElementById('answerInput').disabled = false;
+              showQuestion();
+            };
+            feedbackEl.appendChild(nextBtn);
+          }
+
+          gameDiv.classList.remove('wrong-shake');
+          void gameDiv.offsetWidth;
+          gameDiv.classList.add('wrong-shake');
+          playBeepWrong();
+        }
+
+        renderScoreboard();
+        saveGameState();
+
+        if (advanceDelay !== null) {
+          setTimeout(() => {
+            document.getElementById('submitAnswerBtn').disabled = false;
+            document.getElementById('answerInput').disabled = false;
+            showQuestion();
+          }, advanceDelay);
+        }
+      }
+
+      function endGame() {
+        gameDiv.classList.add('hidden');
+        resultsDiv.classList.remove('hidden');
+
+        clearGameState();
+
+        // sort players by points desc
+        const ranked = [...players].sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          return a.totalTime - b.totalTime;
+        });
+
+        const champion = ranked[0];
+        winnerBannerEl.innerHTML =
+          `👑 <span>${champion.name}</span> is the champion! (${champion.points} pts)`;
+
+        let html = `
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Pts</th>
+            <th>Correct</th>
+            <th>Questions</th>
+            <th>Avg time (s)</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+        ranked.forEach((p, idx) => {
+          const avg = p.questionsDone
+            ? (p.totalTime / p.questionsDone).toFixed(2)
+            : "-";
+          html += `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${p.name}</td>
+          <td>${p.points}</td>
+          <td>${p.score}</td>
+          <td>${p.questionsDone}</td>
+          <td>${avg}</td>
+        </tr>
+      `;
+        });
+        html += "</tbody></table>";
+        resultsTable.innerHTML = html;
+
+        saveSessionToHistory(ranked);
+      }
+
+      // ======= History / leaderboard in localStorage =======
+      const HISTORY_KEY = "multQuizCompetitiveHistoryV1";
+
+      function saveGameState() {
+        const gameState = {
+          currentMode, 
+          fractionLevel,
+          currentPlayerIndex,
+          qPerPlayer,
+          matchId,
+          // ...
+          players: players.map(p => ({
+            name: p.name,
+            score: p.score,
+            questionsDone: p.questionsDone,
+            totalTime: p.totalTime,
+            points: p.points,
+            correctStreak: p.correctStreak
+          }))
+        };
+        localStorage.setItem('currentGame', JSON.stringify(gameState));
+      }
+
+      function loadGameState() {
+        try {
+          const saved = localStorage.getItem('currentGame');
+          if (saved) {
+            const gameState = JSON.parse(saved);
+            currentMode = gameState.currentMode || "MULT";
+            fractionLevel = gameState.fractionLevel || "EASY";
+            currentPlayerIndex = gameState.currentPlayerIndex;
+            qPerPlayer = gameState.qPerPlayer;
+            matchId = gameState.matchId;
+            players = gameState.players;
+            return true;
+          }
+        } catch (e) {
+          console.error('Failed to load game state', e);
+        }
+        return false;
+      }
+
+      function clearGameState() {
+        localStorage.removeItem('currentGame');
+      }
+
+      function saveSessionToHistory(rankedPlayers) {
+        const now = new Date();
+        matchId = matchId || Math.random().toString(36).slice(2, 10);
+
+        const session = {
+          id: matchId,
+          timestamp: now.toISOString(),
+          players: rankedPlayers.map(p => ({
+            name: p.name,
+            points: p.points,
+            score: p.score,
+            questionsDone: p.questionsDone,
+            totalTime: p.totalTime
+          })),
+          config: {
+            baseTables: GAME_CONFIG.baseTables,
+            otherMin: GAME_CONFIG.otherMin,
+            otherMax: GAME_CONFIG.otherMax,
+            qPerPlayer,
+            currentMode,
+            fractionLevel
+          }
+        };
+
+        let history = [];
+        try {
+          history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+        } catch (e) {
+          history = [];
+        }
+        history.push(session);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      }
+
+      function loadLeaderboard() {
+        let history = [];
+        try {
+          history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+        } catch (e) {
+          history = [];
+        }
+
+        const totals = {};
+        history.forEach(session => {
+          session.players.forEach(p => {
+            if (!totals[p.name]) {
+              totals[p.name] = {
+                name: p.name,
+                totalPoints: 0,
+                sessions: 0
+              };
+            }
+            totals[p.name].totalPoints += p.points;
+            totals[p.name].sessions += 1;
+          });
+        });
+
+        const list = Object.values(totals).sort((a, b) => b.totalPoints - a.totalPoints);
+
+        historyList.innerHTML = "";
+        if (list.length === 0) {
+          historyList.innerHTML = "<p>No data yet.</p>";
+          return;
+        }
+
+        list.forEach((entry, index) => {
+          const div = document.createElement('div');
+          div.className = "history-item";
+          div.innerHTML =
+            `<strong>#${index + 1} ${entry.name}</strong> – ${entry.totalPoints} pts (from ${entry.sessions} matches)`;
+          historyList.appendChild(div);
+        });
+      }
+
+      // ====== Init ======
+      (function init() {
+        document.getElementById('orderDisplay').textContent = "Order: " + GAME_CONFIG.players.map(p => p.name).join(" → ");
+        const currentPlayerDisplay = document.getElementById('currentPlayerDisplay');
+        currentPlayerDisplay.textContent = "Current player: " + GAME_CONFIG.players[0].name;
+
+        // Check for saved game
+        if (loadGameState()) {
+          startBtn.textContent = "Resume Game";
+          // Add new game button
+          const newGameBtn = document.createElement('button');
+          newGameBtn.textContent = "New Game";
+          newGameBtn.style.marginLeft = '10px';
+          newGameBtn.addEventListener('click', () => {
+            clearGameState();
+            startBtn.textContent = "GO";
+            newGameBtn.remove();
+            // Reload or reset
+            location.reload();
+          });
+          startBtn.parentNode.appendChild(newGameBtn);
+        } else {
+          startBtn.textContent = "GO";
+        }
+
+        startBtn.addEventListener('click', () => {
+          if (loadGameState()) {
+            // Resume game
+            setupDiv.classList.add('hidden');
+            gameDiv.classList.remove('hidden');
+            showPlayerReady();
+          } else {
+            // New game
+            initPlayersFromConfig();
+            qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+
+            if (players.length === 0) {
+              alert("No players defined in config.");
+              return;
+            }
+
+            setupDiv.classList.add('hidden');
+            gameDiv.classList.remove('hidden');
+            currentPlayerIndex = 0;
+            matchId = null;
+            showQuestion();
+          }
+        });
+
+        showLeaderboardBtn.addEventListener('click', () => {
+          loadLeaderboard();
+          leaderboardDiv.classList.remove('hidden');
+        });
+
+        // Restore saved mode
+        const savedMode = localStorage.getItem('selectedMode');
+        if (savedMode) {
+          currentMode = savedMode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.mode === savedMode);
+          });
+        }
+
+        // Mode listeners
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentMode = btn.dataset.mode;
+            localStorage.setItem('selectedMode', currentMode);
+
+            // Handle level sub-selector
+            const levelWrap = document.getElementById('fractionLevelSelection');
+            if (currentMode === "FRAC") {
+              levelWrap.style.display = "flex";
+              // Auto-select Easy if none selected
+              if (!fractionLevel) fractionLevel = "EASY";
+              updateLevelButtons();
+            } else {
+              levelWrap.style.display = "none";
+            }
+          });
+        });
+
+        // Level listeners
+        document.querySelectorAll('.level-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            fractionLevel = btn.dataset.level;
+            localStorage.setItem('selectedFractionLevel', fractionLevel);
+          });
+        });
+
+        function updateLevelButtons() {
+          document.querySelectorAll('.level-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.level === fractionLevel);
+          });
+        }
+
+        // Initialize display for saved settings
+        if (currentMode === "FRAC") {
+          document.getElementById('fractionLevelSelection').style.display = "flex";
+          const savedLevel = localStorage.getItem('selectedFractionLevel');
+          if (savedLevel) fractionLevel = savedLevel;
+          updateLevelButtons();
+        }
+      })();
+
+      startBtn.addEventListener('click', () => {
+        if (loadGameState()) {
+          // Resume game
+          setupDiv.classList.add('hidden');
+          gameDiv.classList.remove('hidden');
+          showPlayerReady();
+        } else {
+          // New game
+          initPlayersFromConfig();
+          qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+
+          if (players.length === 0) {
+            alert("No players defined in config.");
+            return;
+          }
+
+          setupDiv.classList.add('hidden');
+          gameDiv.classList.remove('hidden');
+          currentPlayerIndex = 0;
+          matchId = null;
+          showQuestion();
+        }
+      });
+
+      proceedBtn.addEventListener('click', () => {
+        if (!document.getElementById('finishSummary').classList.contains('hidden')) {
+          document.getElementById('finishSummary').classList.add('hidden');
+          document.getElementById('scoreboard').classList.remove('hidden');
+          document.getElementById('currentTurnDisplay').classList.add('hidden');
+          currentPlayerIndex++;
+          if (currentPlayerIndex >= players.length) {
+            endGame();
+            return;
+          }
+          showPlayerReady();
+        } else {
+          showQuestion();
+        }
+      });
+
+      // ===== ADMIN FUNCTIONALITY =====
+      const adminPanel = document.getElementById('adminPanel');
+      const passwordModal = document.getElementById('passwordModal');
+      const adminPasswordInput = document.getElementById('adminPasswordInput');
+      const submitPasswordBtn = document.getElementById('submitPasswordBtn');
+      const cancelPasswordBtn = document.getElementById('cancelPasswordBtn');
+
+      document.getElementById('adminBtn').addEventListener('click', () => {
+        passwordModal.classList.remove('hidden');
+        adminPasswordInput.value = "";
+        adminPasswordInput.focus();
+      });
+
+      function checkPassword() {
+        const password = adminPasswordInput.value;
+        if (password === "6221") {
+          passwordModal.classList.add('hidden');
+          adminPanel.classList.remove('hidden');
+          renderAdminDashboard();
+        } else {
+          alert("Incorrect password!");
+          adminPasswordInput.value = "";
+          adminPasswordInput.focus();
+        }
+      }
+
+      submitPasswordBtn.addEventListener('click', checkPassword);
+
+      adminPasswordInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') checkPassword();
+      });
+
+      cancelPasswordBtn.addEventListener('click', () => {
+        passwordModal.classList.add('hidden');
+      });
+
+      // Tab Switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      function renderAdminDashboard() {
+        const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        renderMatchHistoryTable(history);
+        renderPlayerStatsTable(history);
+      }
+
+      function showMatchDetails(players) {
+        const modal = document.getElementById('matchDetailsModal');
+        const content = document.getElementById('matchDetailsContent');
+
+        // Parse JSON if string
+        const decoded = typeof players === 'string' ? JSON.parse(players) : players;
+
+        // Sort players by points desc, then totalTime asc
+        const sorted = [...decoded].sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          return a.totalTime - b.totalTime;
+        });
+
+        let html = `
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Player</th>
+                <th>Points</th>
+                <th>Correct</th>
+                <th>Avg Time (s)</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        sorted.forEach((p, idx) => {
+          const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
+          html += `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${p.name}</td>
+              <td>${p.points}</td>
+              <td>${p.score}/${p.questionsDone}</td>
+              <td>${avg}</td>
+            </tr>
+          `;
+        });
+
+        html += "</tbody></table>";
+        content.innerHTML = html;
+        modal.classList.remove('hidden');
+      }
+
+      function renderMatchHistoryTable(history) {
+        const tbody = document.querySelector('#matchHistoryTable tbody');
+        tbody.innerHTML = "";
+
+        if (history.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='4'>No matches recorded.</td></tr>";
+          return;
+        }
+
+        const sorted = [...history].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+        sorted.forEach(match => {
+          const date = new Date(match.timestamp).toLocaleString();
+          const winner = match.players[0];
+          const playerCount = match.players.length;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${date}</td>
+            <td><strong>${winner.name}</strong> (${winner.points})</td>
+            <td>${playerCount}</td>
+            <td><button class="small-btn" onclick='showMatchDetails(${JSON.stringify(match.players)})'>View</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderPlayerStatsTable(history) {
+        const tbody = document.querySelector('#playerStatsTable tbody');
+        tbody.innerHTML = "";
+
+        if (history.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='7'>No data available.</td></tr>";
+          return;
+        }
+
+        const stats = {};
+
+        history.forEach(match => {
+          match.players.forEach((p, index) => {
+            if (!stats[p.name]) {
+              stats[p.name] = {
+                name: p.name,
+                matches: 0,
+                wins: 0,
+                totalPoints: 0,
+                totalCorrect: 0,
+                totalQuestions: 0
+              };
+            }
+            stats[p.name].matches++;
+            stats[p.name].totalPoints += p.points;
+            stats[p.name].totalCorrect += p.score;
+            stats[p.name].totalQuestions += p.questionsDone;
+            if (index === 0) stats[p.name].wins++;
+          });
+        });
+
+        const sortedStats = Object.values(stats).sort((a, b) => b.totalPoints - a.totalPoints);
+
+        sortedStats.forEach((p, index) => {
+          const winRate = ((p.wins / p.matches) * 100).toFixed(0) + "%";
+          const avgPts = (p.totalPoints / p.matches).toFixed(0);
+          const accuracy = p.totalQuestions ? ((p.totalCorrect / p.totalQuestions) * 100).toFixed(1) + "%" : "-";
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>#${index + 1}</td>
+            <td>${p.name}</td>
+            <td>${p.matches}</td>
+            <td>${p.wins}</td>
+            <td>${winRate}</td>
+            <td>${avgPts}</td>
+            <td>${accuracy}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        if (confirm("Are you sure you want to delete all history? This cannot be undone.")) {
+          localStorage.removeItem(HISTORY_KEY);
+          alert("History cleared.");
+          renderAdminDashboard();
+          loadLeaderboard();
+        }
+      });
+      // ===== CHALKBOARD SOLUTION MODAL =====
+      function smFrac(n, d, color) {
+        return `<span class="sm-fr" style="color:${color}"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+      }
+
+      function smPieSVGStr(num, den, r, fillColor, emptyColor, strokeColor) {
+        let paths = '';
+        const cx = r, cy = r;
+        for (let i = 0; i < den; i++) {
+          const a1 = (i / den) * 2 * Math.PI - Math.PI / 2;
+          const a2 = ((i + 1) / den) * 2 * Math.PI - Math.PI / 2;
+          const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+          const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+          const large = (1 / den) > 0.5 ? 1 : 0;
+          paths += `<path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large},1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${i < num ? fillColor : emptyColor}" stroke="${strokeColor}" stroke-width="1.5"/>`;
+        }
+        paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${strokeColor}" stroke-width="1.5"/>`;
+        return `<svg width="${2*r}" height="${2*r}" viewBox="0 0 ${2*r} ${2*r}" style="display:block">${paths}</svg>`;
+      }
+
+      function buildConvertArrowSVG(n, d, factor, newN, lcd, color, uid) {
+        const W = 180, H = 65;
+        return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;overflow:visible">
+          <defs>
+            <marker id="ca-${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="${color}"/>
+            </marker>
+          </defs>
+          <text x="28" y="18" text-anchor="middle" fill="${color}" font-size="17" font-weight="800">${n}</text>
+          <line x1="8" y1="26" x2="48" y2="26" stroke="${color}" stroke-width="2.5"/>
+          <text x="28" y="44" text-anchor="middle" fill="${color}" font-size="17" font-weight="800">${d}</text>
+          <text x="152" y="18" text-anchor="middle" fill="${color}" font-size="17" font-weight="800">${newN}</text>
+          <line x1="130" y1="26" x2="172" y2="26" stroke="${color}" stroke-width="2.5"/>
+          <text x="152" y="44" text-anchor="middle" fill="${color}" font-size="17" font-weight="800">${lcd}</text>
+          <line x1="52" y1="14" x2="124" y2="14" stroke="${color}" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#ca-${uid})"/>
+          <line x1="52" y1="47" x2="124" y2="47" stroke="${color}" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#ca-${uid})"/>
+          <rect x="74" y="19" width="32" height="14" rx="4" fill="${color}22" stroke="${color}" stroke-width="1"/>
+          <text x="90" y="30" text-anchor="middle" fill="${color}" font-size="11" font-weight="800">×${factor}</text>
+        </svg>`;
+      }
+
+      function buildSimplifyArrowSVG(resN, lcd, sN, sD, g) {
+        return `<svg width="160" height="65" viewBox="0 0 160 65" style="display:block;overflow:visible;margin:0 auto">
+          <defs>
+            <marker id="sa1" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#facc15"/>
+            </marker>
+          </defs>
+          <text x="28" y="18" text-anchor="middle" fill="#facc15" font-size="17" font-weight="800">${resN}</text>
+          <line x1="8" y1="26" x2="48" y2="26" stroke="#facc15" stroke-width="2.5"/>
+          <text x="28" y="44" text-anchor="middle" fill="#facc15" font-size="17" font-weight="800">${lcd}</text>
+          <text x="134" y="18" text-anchor="middle" fill="#4ade80" font-size="17" font-weight="800">${sN}</text>
+          <line x1="114" y1="26" x2="154" y2="26" stroke="#4ade80" stroke-width="2.5"/>
+          <text x="134" y="44" text-anchor="middle" fill="#4ade80" font-size="17" font-weight="800">${sD}</text>
+          <line x1="48" y1="14" x2="108" y2="14" stroke="#facc15" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#sa1)"/>
+          <line x1="48" y1="47" x2="108" y2="47" stroke="#facc15" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#sa1)"/>
+          <circle cx="80" cy="30" r="13" fill="#facc1522" stroke="#facc15" stroke-width="1.5"/>
+          <text x="80" y="35" text-anchor="middle" fill="#facc15" font-size="11" font-weight="800">÷${g}</text>
+        </svg>`;
+      }
+
+      function buildSmLcdLadder(d1, d2, lcd, color1, color2) {
+        const mults1 = [], mults2 = [];
+        for (let i = 1; i * d1 <= lcd; i++) mults1.push(i * d1);
+        for (let i = 1; i * d2 <= lcd; i++) mults2.push(i * d2);
+        const row1 = mults1.map(m => m === lcd
+          ? `<span class="sm-lcd-mult hit">${m}</span>`
+          : `<span class="sm-lcd-mult">${m},</span>`).join('');
+        const row2 = mults2.map(m => m === lcd
+          ? `<span class="sm-lcd-mult hit">${m}</span>`
+          : `<span class="sm-lcd-mult">${m},</span>`).join('');
+        return `
+          <div class="sm-lcd-ladder">
+            <div class="sm-lcd-row">
+              <span class="sm-lcd-label" style="color:${color1}">${d1} ×</span>
+              ${row1}
+              <span class="sm-lcd-arrow">← match</span>
+            </div>
+            <div class="sm-lcd-row">
+              <span class="sm-lcd-label" style="color:${color2}">${d2} ×</span>
+              ${row2}
+              <span class="sm-lcd-arrow">← match</span>
+            </div>
+          </div>`;
+      }
+
+      function showChalkboardModal(q, onNext) {
+        const modal   = document.getElementById('solutionModal');
+        const content = document.getElementById('solModalContent');
+        const nextBtn = document.getElementById('solModalNextBtn');
+        const sd = q.solutionData;
+
+        if (!sd) {
+          content.innerHTML = q.solution || '';
+          modal.classList.remove('hidden');
+          nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };
+          return;
+        }
+
+        if (sd.type === 'mixedToImproper') {
+          const { whole, num, den, newNum } = sd;
+          const c1 = '#60a5fa';
+          const r = 22;
+
+          // Mixed-number pies: whole full pies + 1 partial pie
+          let mixedPies = '';
+          for (let i = 0; i < whole; i++) {
+            mixedPies += `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">${smPieSVGStr(den,den,r,'#60a5fa','#1a3a28','#2a5040')}<span style="font-size:10px;color:#9ca3af;font-weight:700">1</span></div>`;
+          }
+          mixedPies += `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">${smPieSVGStr(num,den,r,'#60a5fa','#1a3a28','#2a5040')}<span style="font-size:10px;color:#60a5fa;font-weight:700">${num}/${den}</span></div>`;
+
+          // Counting pies: same structure, label cumulative slice ranges
+          let countPies = '';
+          let cnt = 0;
+          for (let p = 0; p <= whole; p++) {
+            const filled = p < whole ? den : num;
+            const pS = cnt + 1, pE = cnt + filled;
+            cnt += filled;
+            countPies += `<div style="display:flex;flex-direction:column;align-items:center;gap:2px">${smPieSVGStr(filled,den,r,'#4ade80','#1a3a28','#2a5040')}<span style="font-size:10px;color:#4ade80;font-weight:700">${filled===1?pS:pS+'–'+pE}</span></div>`;
+          }
+
+          const html = `
+            <div class="sol-modal-problem">
+              <span style="display:inline-flex;align-items:center;gap:2px;font-size:26px;font-weight:900;color:#fff">${whole}${smFrac(num,den,c1)}</span>
+              <span style="color:#aaa;font-size:20px">&nbsp;=&nbsp;?</span>
+            </div>
+            <div style="margin:8px 0;padding:10px;background:#0d2018;border-radius:10px">
+              <div style="display:flex;align-items:flex-end;justify-content:center;gap:6px;flex-wrap:wrap">${mixedPies}</div>
+              <div style="text-align:center;color:#6b7280;font-size:10px;margin-top:4px">${whole} whole pie${whole>1?'s':''} + <span style="color:#60a5fa">${num}/${den}</span> of a pie</div>
+            </div>
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step 1 — Multiply whole × denominator</div>
+              <svg width="230" height="88" viewBox="0 0 230 88" style="display:block;overflow:visible;margin:6px auto">
+                <defs>
+                  <marker id="mxa" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L8,3 z" fill="#facc15"/>
+                  </marker>
+                </defs>
+                <text x="32" y="50" text-anchor="middle" fill="#fff" font-size="26" font-weight="900">${whole}</text>
+                <text x="82" y="26" text-anchor="middle" fill="${c1}" font-size="20" font-weight="800">${num}</text>
+                <line x1="62" y1="36" x2="102" y2="36" stroke="${c1}" stroke-width="2.5"/>
+                <text x="82" y="60" text-anchor="middle" fill="${c1}" font-size="20" font-weight="800">${den}</text>
+                <path d="M 75,64 C 60,84 44,84 36,56" stroke="#facc15" stroke-width="2" stroke-dasharray="5,3" fill="none" marker-end="url(#mxa)"/>
+                <circle cx="55" cy="80" r="12" fill="#facc1522" stroke="#facc15" stroke-width="1.5"/>
+                <text x="55" y="85" text-anchor="middle" fill="#facc15" font-size="13" font-weight="900">×</text>
+                <text x="128" y="50" text-anchor="middle" fill="#aaa" font-size="18">=</text>
+                <text x="168" y="54" text-anchor="middle" fill="#facc15" font-size="28" font-weight="900">${whole * den}</text>
+                <text x="168" y="72" text-anchor="middle" fill="#6b7280" font-size="11">${whole} × ${den}</text>
+              </svg>
+            </div>
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step 2 — Add the numerator</div>
+              <svg width="260" height="72" viewBox="0 0 260 72" style="display:block;overflow:visible;margin:6px auto">
+                <defs>
+                  <marker id="adda" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L8,3 z" fill="#4ade80"/>
+                  </marker>
+                </defs>
+                <text x="30" y="44" text-anchor="middle" fill="#facc15" font-size="28" font-weight="900">${whole * den}</text>
+                <line x1="54" y1="36" x2="142" y2="20" stroke="#4ade80" stroke-width="2.5" marker-end="url(#adda)"/>
+                <text x="97" y="24" text-anchor="middle" fill="#4ade80" font-size="15" font-weight="900">+</text>
+                <text x="165" y="22" text-anchor="middle" fill="${c1}" font-size="19" font-weight="800">${num}</text>
+                <line x1="148" y1="30" x2="182" y2="30" stroke="${c1}" stroke-width="2.5"/>
+                <text x="165" y="48" text-anchor="middle" fill="${c1}" font-size="19" font-weight="800">${den}</text>
+                <text x="210" y="42" text-anchor="middle" fill="#aaa" font-size="18">=</text>
+                <text x="245" y="44" text-anchor="middle" fill="#4ade80" font-size="28" font-weight="900">${newNum}</text>
+              </svg>
+            </div>
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step 3 — Write over the same denominator</div>
+              <div class="sol-modal-step-math" style="justify-content:center">
+                ${smFrac(newNum,den,'#4ade80')}
+                <span style="color:#4ade80;font-size:20px">✓</span>
+              </div>
+              <div style="margin-top:10px;padding:10px;background:#0d2018;border-radius:10px">
+                <div style="display:flex;align-items:flex-end;justify-content:center;gap:6px;flex-wrap:wrap">${countPies}</div>
+                <div style="text-align:center;color:#6b7280;font-size:10px;margin-top:4px">count all shaded slices = <span style="color:#4ade80">${newNum}</span>, each pie has ${den} → <span style="color:#4ade80">${newNum}/${den}</span></div>
+              </div>
+            </div>`;
+          content.innerHTML = html;
+          modal.classList.remove('hidden');
+          nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };
+          return;
+        }
+
+        if (sd.type === 'compare') {
+          const { n1, d1, n2, d2 } = sd;
+          const cross1 = n1 * d2, cross2 = n2 * d1;
+          const c1 = '#60a5fa', c2 = '#fb923c';
+          const biggerIsLeft = cross1 > cross2;
+          const bigN = biggerIsLeft ? n1 : n2;
+          const bigD = biggerIsLeft ? d1 : d2;
+          const rel   = biggerIsLeft ? '>' : '<';
+          const uid   = Date.now();
+          const html  = `
+            <div class="sol-modal-problem">
+              ${smFrac(n1, d1, c1)}
+              <span style="color:#aaa;font-size:18px">vs</span>
+              ${smFrac(n2, d2, c2)}
+            </div>
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step 1 — Cross-multiply</div>
+              <svg width="220" height="90" viewBox="0 0 220 90" style="display:block;margin:10px auto">
+                <defs>
+                  <marker id="ah1-${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L8,3 z" fill="${c1}"/>
+                  </marker>
+                  <marker id="ah2-${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L8,3 z" fill="${c2}"/>
+                  </marker>
+                </defs>
+                <!-- left fraction -->
+                <text x="45" y="24" text-anchor="middle" fill="${c1}" font-size="18" font-weight="800">${n1}</text>
+                <line x1="22" y1="30" x2="68" y2="30" stroke="${c1}" stroke-width="2.5"/>
+                <text x="45" y="52" text-anchor="middle" fill="${c1}" font-size="18" font-weight="800">${d1}</text>
+                <!-- right fraction -->
+                <text x="175" y="24" text-anchor="middle" fill="${c2}" font-size="18" font-weight="800">${n2}</text>
+                <line x1="152" y1="30" x2="198" y2="30" stroke="${c2}" stroke-width="2.5"/>
+                <text x="175" y="52" text-anchor="middle" fill="${c2}" font-size="18" font-weight="800">${d2}</text>
+                <!-- blue arrow: n1 (top-left) → d2 (bottom-right) -->
+                <line x1="62" y1="22" x2="148" y2="50" stroke="${c1}" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#ah1-${uid})"/>
+                <!-- orange arrow: n2 (top-right) → d1 (bottom-left) -->
+                <line x1="158" y1="22" x2="72" y2="50" stroke="${c2}" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#ah2-${uid})"/>
+                <!-- product labels -->
+                <text x="30" y="80" text-anchor="middle" fill="${c1}" font-size="13" font-weight="800">${n1}×${d2}=${cross1}</text>
+                <text x="190" y="80" text-anchor="middle" fill="${c2}" font-size="13" font-weight="800">${n2}×${d1}=${cross2}</text>
+              </svg>
+              <div style="text-align:center;color:#6b7280;font-size:11px;margin-top:2px">
+                numerator × the <em>other</em> denominator
+              </div>
+            </div>
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step 2 — Compare &amp; conclude</div>
+              <div class="sol-modal-step-math" style="justify-content:center;gap:10px">
+                <strong style="color:${biggerIsLeft ? '#4ade80' : c1};font-size:24px">${cross1}</strong>
+                <span style="color:#aaa;font-size:22px">${rel}</span>
+                <strong style="color:${biggerIsLeft ? c2 : '#4ade80'};font-size:24px">${cross2}</strong>
+              </div>
+              <div style="text-align:center;margin-top:12px">
+                <span style="color:#9ca3af;font-size:13px">∴ the bigger fraction is</span><br>
+                <span style="display:inline-flex;align-items:center;gap:8px;margin-top:6px">
+                  ${smFrac(bigN, bigD, '#4ade80')}
+                  <span style="color:#4ade80;font-size:26px">✓</span>
+                </span>
+              </div>
+            </div>`;
+          content.innerHTML = html;
+          modal.classList.remove('hidden');
+          nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };
+          return;
+        }
+
+        const { n1, d1, n2, d2, lcd, resN, op } = sd;
+        const c1 = '#60a5fa', c2 = '#fb923c';
+        const sym  = op === 'add' ? '+' : '−';
+        const word = op === 'add' ? 'add' : 'subtract';
+        const f1 = lcd / d1, f2 = lcd / d2;
+        const conv1 = n1 * f1, conv2 = n2 * f2;
+        const [sN, sD] = simplifyFrac(resN, lcd);
+        const needSimplify = sN !== resN || sD !== lcd;
+
+        let html = `
+          <div class="sol-modal-problem">
+            ${smFrac(n1,d1,c1)}
+            <span style="color:#aaa">${sym}</span>
+            ${smFrac(n2,d2,c2)}
+            <span style="color:#aaa">=&nbsp;?</span>
+          </div>
+          <div class="sol-modal-divider"></div>
+          <div class="sol-modal-step">
+            <div class="sol-modal-step-lbl">Step 1 — LCD</div>
+            <div class="sol-modal-step-math">
+              LCD of <span style="color:${c1}">${d1}</span> &amp; <span style="color:${c2}">${d2}</span>
+              &nbsp;=&nbsp;<span style="color:#4ade80;font-size:22px">${lcd}</span>
+            </div>
+            ${buildSmLcdLadder(d1, d2, lcd, c1, c2)}
+          </div>
+          <div class="sol-modal-divider"></div>
+          <div class="sol-modal-step">
+            <div class="sol-modal-step-lbl">Step 2 — convert both fractions</div>
+            <div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:6px">
+              ${buildConvertArrowSVG(n1,d1,f1,conv1,lcd,c1,'ca1')}
+              <span style="color:#fff;font-size:20px;font-weight:800">${sym}</span>
+              ${buildConvertArrowSVG(n2,d2,f2,conv2,lcd,c2,'ca2')}
+            </div>
+          </div>
+          <div class="sol-modal-divider"></div>
+          <div class="sol-modal-step">
+            <div class="sol-modal-step-lbl">Step 3 — ${word}</div>
+            <div class="sol-modal-step-math">
+              ${smFrac(conv1,lcd,c1)}
+              <span style="color:#aaa">${sym}</span>
+              ${smFrac(conv2,lcd,c2)}
+              <span style="color:#aaa">=</span>
+              ${smFrac(resN,lcd,needSimplify?'#facc15':'#4ade80')}
+              ${needSimplify?'':'<span style="color:#4ade80;font-size:20px">✓</span>'}
+            </div>
+          </div>`;
+
+        if (needSimplify) {
+          html += `
+          <div class="sol-modal-divider"></div>
+          <div class="sol-modal-step">
+            <div class="sol-modal-step-lbl">Step 4 — simplify</div>
+            <div style="display:flex;justify-content:center;align-items:center;margin-top:6px">
+              ${buildSimplifyArrowSVG(resN,lcd,sN,sD,gcd(resN,lcd))}
+            </div>
+            <div style="display:flex;justify-content:center;margin-top:4px">
+              ${smFrac(sN,sD,'#4ade80')}
+              <span style="color:#4ade80;font-size:20px;margin-left:6px">✓</span>
+            </div>
+          </div>`;
+        }
+
+        content.innerHTML = html;
+        modal.classList.remove('hidden');
+        nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };
+      }
+
+    </script>
+
+<!-- Chalkboard Solution Modal -->
+<div id="solutionModal" class="sol-modal-overlay hidden">
+  <div class="sol-modal-board">
+    <div class="sol-modal-title">
+      <span style="color:#f87171">S</span><span style="color:#fb923c">o</span><span style="color:#facc15">l</span><span style="color:#4ade80">u</span><span style="color:#60a5fa">t</span><span style="color:#a78bfa">i</span><span style="color:#f472b6">o</span><span style="color:#f87171">n</span>
+    </div>
+    <div id="solModalContent"></div>
+    <button id="solModalNextBtn" class="sol-modal-next-btn">Next →</button>
+  </div>
+</div>
+
+</body>
+
+</html>
