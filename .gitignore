@@ -1,2 +1,22 @@
 MathQuiz.exe
 multiplication_quiz_backup.html
+
+# Node modules
+node_modules/
+
+# Lockfiles
+package-lock.json
+
+# Test and debug artifacts
+test-results/
+debug_console.js
+debug_playwright.js
+
+# Editor/project files
+.vscode/
+.idea/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
