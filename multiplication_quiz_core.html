@@ -1503,7 +1503,10 @@
           } else {
             // New game
             initPlayersFromConfig();
-            qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
+            // If playing Fractions at HARD level, use a shorter per-player run (5 questions)
+            qPerPlayer = (currentMode === 'FRAC' && fractionLevel === 'HARD')
+              ? 5
+              : GAME_CONFIG.defaultQuestionsPerPlayer;
 
             if (players.length === 0) {
               alert("No players defined in config.");
