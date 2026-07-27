@@ -25,7 +25,10 @@ test('advanced chalkboard modal appears for a wrong Hard fraction answer', async
   await expect(page.locator('#game')).toBeVisible();
 
   let modalShown = false;
-  const getQuestionText = async () => page.locator('#questionText').innerText();
+  const getQuestionText = async () => {
+    await page.waitForSelector('#questionText', { state: 'visible', timeout: 5000 });
+    return page.locator('#questionText').innerText();
+  };
   let currentQuestion = await getQuestionText();
 
   for (let attempt = 0; attempt < 8 && !modalShown; attempt++) {
@@ -37,17 +40,29 @@ test('advanced chalkboard modal appears for a wrong Hard fraction answer', async
     }
 
     for (let index = 0; index < count && !modalShown; index++) {
-      await page.evaluate(i => {
-        const buttons = Array.from(document.querySelectorAll('#choices button'));
-        if (buttons[i]) buttons[i].click();
-      }, index);
+      const btn = page.locator('#choices button').nth(index);
+      // Use Playwright click to ensure stable interaction across workers
+      try {
+        await btn.click({ timeout: 2000 });
+      } catch (e) {
+        // If click fails (detached/hidden), skip to next
+        continue;
+      }
 
       try {
         await page.waitForSelector('#solutionModal:not(.hidden)', { timeout: 2500 });
         modalShown = true;
         break;
       } catch (e) {
-        const nextQuestion = await getQuestionText();
+        // If modal didn't show, check whether question advanced; if so, update and continue outer loop
+        let nextQuestion = null;
+        try {
+          nextQuestion = await getQuestionText();
+        } catch (err) {
+          // If questionText not available, wait a bit and continue
+          await page.waitForTimeout(250);
+          continue;
+        }
         if (nextQuestion !== currentQuestion) {
           currentQuestion = nextQuestion;
           break;
