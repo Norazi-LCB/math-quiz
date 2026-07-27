@@ -277,7 +277,8 @@ button:disabled {
 }
 
 /* Prevent inner fraction spans from capturing pointer events so the button always receives clicks */
-.choices button > * { pointer-events: none; }
+/* Apply to all descendants (not just direct children) so nested spans don't become targets */
+.choices button * { pointer-events: none; }
 
 /* Working pad styles (restored, compact and unobtrusive) */
 .working-pad {
