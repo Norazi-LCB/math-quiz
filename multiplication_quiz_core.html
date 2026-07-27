@@ -1595,29 +1595,7 @@
         }
       })();
 
-      startBtn.addEventListener('click', () => {
-        if (loadGameState()) {
-          // Resume game
-          setupDiv.classList.add('hidden');
-          gameDiv.classList.remove('hidden');
-          showPlayerReady();
-        } else {
-          // New game
-          initPlayersFromConfig();
-          qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
-
-          if (players.length === 0) {
-            alert("No players defined in config.");
-            return;
-          }
-
-          setupDiv.classList.add('hidden');
-          gameDiv.classList.remove('hidden');
-          currentPlayerIndex = 0;
-          matchId = null;
-          showQuestion();
-        }
-      });
+      // start button handler is set up inside `init()` to ensure proper new/resume behavior
 
       proceedBtn.addEventListener('click', () => {
         if (!document.getElementById('finishSummary').classList.contains('hidden')) {
