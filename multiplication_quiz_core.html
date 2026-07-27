@@ -1011,6 +1011,9 @@
         feedbackEl.classList.add('hidden');
         document.getElementById('fractionHint').classList.add('hidden');
         proceedBtn.classList.remove('hidden');
+        // Ensure working pad is closed and cleared while showing ready/summary screens
+        try { updateWorkingPadVisibility(false); } catch (e) {}
+        try { clearWorkingPad(); } catch (e) {}
       }
 
       function renderScoreboard() {
