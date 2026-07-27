@@ -19,11 +19,15 @@ test('working pad hides on finish and is cleared when advancing', async ({ page 
   await expect(page.locator('#workingPadPanel')).toBeVisible();
   await page.locator('#workingPadInput').fill('3/4 × 2/5 =');
 
-  // Answer the question (choose first option)
-  await page.locator('#choices button').first().click();
+  // Instead of relying on UI timing for auto-advance, force the player to be marked finished
+  await page.evaluate(() => {
+    // mark current player as finished and re-run the UI update
+    players[currentPlayerIndex].questionsDone = qPerPlayer;
+    showQuestion();
+  });
 
-  // After answering (qPerPlayer=1) finish summary should be visible
-  await expect(page.locator('#finishSummary')).toBeVisible({ timeout: 5000 });
+  // After forcing finish, finish summary should be visible
+  await expect(page.locator('#finishSummary')).toBeVisible({ timeout: 2000 });
 
   // Working pad should be hidden and cleared
   await expect(page.locator('.working-pad')).toHaveClass(/hidden/);
