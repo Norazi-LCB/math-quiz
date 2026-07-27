@@ -23,7 +23,7 @@ test('working pad hides on finish and is cleared when advancing', async ({ page 
   await page.locator('#choices button').first().click();
 
   // After answering (qPerPlayer=1) finish summary should be visible
-  await expect(page.locator('#finishSummary')).toBeVisible();
+  await expect(page.locator('#finishSummary')).toBeVisible({ timeout: 5000 });
 
   // Working pad should be hidden and cleared
   await expect(page.locator('.working-pad')).toHaveClass(/hidden/);
