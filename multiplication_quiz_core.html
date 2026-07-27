@@ -416,12 +416,17 @@
           questionsDone: 0,
           totalTime: 0,
           points: 0,       // competitive score
-          correctStreak: 0 // for combo bonus
+          correctStreak: 0, // for combo bonus
+          targetQuestions: qPerPlayer
         }));
       }
 
+      function getPlayerTargetQuestions(player) {
+        return player.targetQuestions ?? qPerPlayer;
+      }
+
       function everyoneDone() {
-        return players.every(p => p.questionsDone >= qPerPlayer);
+        return players.every(p => p.questionsDone >= getPlayerTargetQuestions(p));
       }
 
       function fmtFrac(n, d) {
@@ -848,7 +853,7 @@
         const total = players.length;
         for (let offset = 0; offset < total; offset++) {
           const idx = (startAt + offset) % total;
-          if (players[idx].questionsDone < qPerPlayer) return idx;
+          if (players[idx].questionsDone < getPlayerTargetQuestions(players[idx])) return idx;
         }
         return null;
       }
@@ -1024,7 +1029,7 @@
         });
 
         // Find the current player: the one with smallest index among not finished
-        const notFinished = players.filter(p => p.questionsDone < qPerPlayer);
+        const notFinished = players.filter(p => p.questionsDone < getPlayerTargetQuestions(p));
         const currentPlayer = notFinished.length > 0 ? notFinished.reduce((min, p) => players.indexOf(p) < players.indexOf(min) ? p : min) : null;
 
         scoreboardEl.innerHTML = "";
@@ -1046,8 +1051,9 @@
 
           const metaEl = document.createElement('div');
           metaEl.className = "sb-meta";
+          const target = getPlayerTargetQuestions(p);
           const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
-          metaEl.textContent = `Correct: ${p.score}/${p.questionsDone} • Avg time: ${avg}s`;
+          metaEl.textContent = `Correct: ${p.score}/${target} • Avg time: ${avg}s`;
 
           div.appendChild(nameEl);
           div.appendChild(ptsEl);
@@ -1060,12 +1066,14 @@
       function showQuestion() {
         const player = players[currentPlayerIndex];
 
-        if (player.questionsDone >= qPerPlayer) {
+        const targetQuestions = getPlayerTargetQuestions(player);
+        if (player.questionsDone >= targetQuestions) {
+          const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
           document.getElementById('finishSummary').innerHTML = `
         <p>${player.name} finished all questions!</p>
         <p>Points: ${player.points}</p>
-        <p>Correct: ${player.score}/${qPerPlayer}</p>
-        <p>Avg time: ${(player.totalTime / qPerPlayer).toFixed(2)}s</p>
+        <p>Correct: ${player.score}/${targetQuestions}</p>
+        <p>Avg time: ${avgTime}s</p>
       `;
           document.getElementById('finishSummary').classList.remove('hidden');
           document.getElementById('currentTurnDisplay').textContent = `Next: ${players[(currentPlayerIndex + 1) % players.length].name}'s Turn Now`;
@@ -1194,6 +1202,16 @@
 
         player.questionsDone += 1;
         player.totalTime += timeTaken;
+
+        const isHardFracRemedial = currentMode === 'FRAC'
+          && fractionLevel === 'HARD'
+          && player.questionsDone === qPerPlayer
+          && player.targetQuestions === qPerPlayer
+          && player.score <= 2;
+
+        if (isHardFracRemedial) {
+          player.targetQuestions = qPerPlayer * 4;
+        }
 
         let basePoints = 0;
         let speedBonus = 0;
@@ -1366,7 +1384,8 @@
             questionsDone: p.questionsDone,
             totalTime: p.totalTime,
             points: p.points,
-            correctStreak: p.correctStreak
+            correctStreak: p.correctStreak,
+            targetQuestions: p.targetQuestions
           }))
         };
         localStorage.setItem('currentGame', JSON.stringify(gameState));
@@ -1386,7 +1405,10 @@
               qPerPlayer = 5;
             }
             matchId = gameState.matchId;
-            players = gameState.players;
+            players = (gameState.players || []).map(p => ({
+              ...p,
+              targetQuestions: p.targetQuestions ?? qPerPlayer
+            }));
             return true;
           }
         } catch (e) {

@@ -7,6 +7,8 @@ test('working pad hides on finish and is cleared when advancing', async ({ page 
     window.GAME_CONFIG.defaultQuestionsPerPlayer = 1;
   });
   await page.goto('/multiplication_quiz_core.html');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
 
   await page.locator('.mode-btn[data-mode="FRAC"]').click();
   await page.locator('.level-btn[data-level="HARD"]').click();
@@ -22,7 +24,7 @@ test('working pad hides on finish and is cleared when advancing', async ({ page 
   // Instead of relying on UI timing for auto-advance, force the player to be marked finished
   await page.evaluate(() => {
     // mark current player as finished and re-run the UI update
-    players[currentPlayerIndex].questionsDone = qPerPlayer;
+    players[currentPlayerIndex].questionsDone = getPlayerTargetQuestions(players[currentPlayerIndex]);
     showQuestion();
   });
 
