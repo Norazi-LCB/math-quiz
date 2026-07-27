@@ -1074,6 +1074,9 @@
           document.getElementById('inputArea').classList.add('hidden');
           feedbackEl.classList.add('hidden');
           document.getElementById('fractionHint').classList.add('hidden');
+            // Ensure working pad is hidden/cleared when a player finishes their turn
+            try { updateWorkingPadVisibility(false); } catch (e) {}
+            try { clearWorkingPad(); } catch (e) {}
           return;
         }
 
