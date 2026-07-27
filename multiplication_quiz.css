@@ -276,6 +276,38 @@ button:disabled {
   box-shadow: var(--shadow-md);
 }
 
+/* Prevent inner fraction spans from capturing pointer events so the button always receives clicks */
+.choices button > * { pointer-events: none; }
+
+/* Working pad styles (restored, compact and unobtrusive) */
+.working-pad {
+  margin: 0.6rem 0 0.4rem;
+  display: block;
+}
+.working-pad-toggle {
+  display: inline-block;
+  background: transparent;
+  color: var(--primary-color);
+  border: 2px dashed rgba(99,102,241,0.18);
+  padding: 8px 12px;
+  border-radius: 9999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.working-pad-panel {
+  margin-top: 0.6rem;
+  background: #fff;
+  border: 1px solid #eef2ff;
+  padding: 10px;
+  border-radius: 12px;
+  box-shadow: 0 6px 14px rgba(15,23,42,0.06);
+}
+.working-pad-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.working-pad-title{font-weight:800;color:var(--text-main)}
+.working-pad-clear{background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;border-radius:8px;font-weight:700}
+.working-pad-input{width:100%;min-height:78px;padding:8px;border-radius:8px;border:2px solid #eef2ff;font-family:inherit;font-size:0.95rem}
+.working-pad-help{font-size:0.85rem;color:var(--text-muted);margin-top:6px}
+
 /* Feedback */
 #feedback {
   text-align: center;
