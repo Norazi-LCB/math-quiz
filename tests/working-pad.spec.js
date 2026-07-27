@@ -1,9 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
 test('working pad hides on finish and is cleared when advancing', async ({ page }) => {
+  // Ensure the page's GAME_CONFIG defaultQuestionsPerPlayer is 1 before scripts run
+  await page.addInitScript(() => {
+    window.GAME_CONFIG = window.GAME_CONFIG || {};
+    window.GAME_CONFIG.defaultQuestionsPerPlayer = 1;
+  });
   await page.goto('/multiplication_quiz_core.html');
-  // Make matches very short so a single question finishes the player
-  await page.evaluate(() => { window.GAME_CONFIG.defaultQuestionsPerPlayer = 1; });
 
   await page.locator('.mode-btn[data-mode="FRAC"]').click();
   await page.locator('.level-btn[data-level="HARD"]').click();
