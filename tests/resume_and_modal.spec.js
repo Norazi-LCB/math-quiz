@@ -23,6 +23,11 @@ test('advanced chalkboard modal appears for a wrong Hard fraction answer', async
   await page.locator('.level-btn[data-level="HARD"]').click();
   await page.locator('#startBtn').click();
   await expect(page.locator('#game')).toBeVisible();
+  // Capture console and page errors to help diagnose intermittent closures
+  const logs = [];
+  page.on('console', msg => logs.push({ kind: 'console', type: msg.type(), text: msg.text() }));
+  page.on('pageerror', err => logs.push({ kind: 'pageerror', message: err.message, stack: err.stack }));
+  page.on('crash', () => logs.push({ kind: 'crash' }));
 
   let modalShown = false;
   const getQuestionText = async () => {
@@ -32,6 +37,8 @@ test('advanced chalkboard modal appears for a wrong Hard fraction answer', async
   let currentQuestion = await getQuestionText();
 
   for (let attempt = 0; attempt < 8 && !modalShown; attempt++) {
+    // If the page was unexpectedly closed/crashed, abort early and surface logs
+    if (page.isClosed && page.isClosed()) break;
     await page.waitForSelector('#choices button', { timeout: 10000 });
     const count = await page.locator('#choices button').count();
     if (count === 0) {
@@ -72,6 +79,10 @@ test('advanced chalkboard modal appears for a wrong Hard fraction answer', async
     }
   }
 
+  if (!modalShown) {
+    console.error('Modal was not shown; captured logs:');
+    console.error(JSON.stringify(logs, null, 2));
+  }
   expect(modalShown).toBe(true);
   await expect(page.locator('#solModalContent')).not.toBeEmpty();
 });
