@@ -1381,6 +1381,10 @@
             fractionLevel = gameState.fractionLevel || "EASY";
             currentPlayerIndex = gameState.currentPlayerIndex;
             qPerPlayer = gameState.qPerPlayer;
+            // Normalize: if the saved game is Fractions/HARD, ensure per-player questions is 5
+            if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
+              qPerPlayer = 5;
+            }
             matchId = gameState.matchId;
             players = gameState.players;
             return true;
