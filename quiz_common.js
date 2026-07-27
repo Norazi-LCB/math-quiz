@@ -59,8 +59,27 @@
   };
 
   // Fraction helpers
-  function gcd(a,b){return b===0?a:gcd(b,a%b);} // simple
-  function lcm(a,b){return (a*b)/gcd(a,b);} 
+  // Iterative gcd to avoid deep recursion and handle non-integer input safely
+  function gcd(a, b) {
+    a = Math.abs(Number(a) || 0);
+    b = Math.abs(Number(b) || 0);
+    if (!a && !b) return 1;
+    // Use integer values for Euclid's algorithm
+    a = Math.floor(a);
+    b = Math.floor(b);
+    while (b) {
+      const t = b;
+      b = a % b;
+      a = t;
+    }
+    return a;
+  }
+  function lcm(a,b){
+    a = Math.floor(Number(a) || 0);
+    b = Math.floor(Number(b) || 0);
+    if (!a || !b) return 0;
+    return Math.abs((a * b) / gcd(a, b));
+  }
   QuizCommon.gcd = gcd;
   QuizCommon.lcm = lcm;
   QuizCommon.simplifyFrac = function(n,d){ if(n===0) return [0,1]; const g=gcd(Math.abs(n),Math.abs(d)); return [n/g,d/g]; };
