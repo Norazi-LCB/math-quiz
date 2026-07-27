@@ -5,6 +5,8 @@
   <meta charset="UTF-8" />
   <title>4-Player Multiplication Match</title>
   <link rel="stylesheet" href="multiplication_quiz.css">
+  <script src="quiz_common.js"></script>
+  <script src="advanced_fraction_engine.js"></script>
 <style>
 /* ===== CHALKBOARD SOLUTION MODAL ===== */
 .sol-modal-overlay{
@@ -136,6 +138,20 @@
 
       <div id="choices" class="choices hidden"></div>
 
+      <div class="working-pad hidden">
+        <button id="workingPadToggle" class="working-pad-toggle" type="button" aria-expanded="false" aria-controls="workingPadPanel">
+          ⌨ Show working pad
+        </button>
+        <div id="workingPadPanel" class="working-pad-panel hidden">
+          <div class="working-pad-head">
+            <span class="working-pad-title">Your calculation</span>
+            <button id="workingPadClear" class="working-pad-clear" type="button">Clear</button>
+          </div>
+          <textarea id="workingPadInput" class="working-pad-input" spellcheck="false" autocomplete="off" aria-label="Keyboard calculation working pad" placeholder="Example:\n  10/11 × 3/10\n  = 10/11 × 10/3\n  = 100/33\n  = 3 1/33"></textarea>
+          <p class="working-pad-help">Type freely. Use <strong>/</strong> for fractions. Your work is cleared when the next question begins.</p>
+        </div>
+      </div>
+
       <div id="inputArea" class="hidden">
         <input type="number" id="answerInput" placeholder="?" inputmode="numeric" />
         <button id="submitAnswerBtn">Submit</button>
@@ -266,7 +282,7 @@
       const FRACTION_LEVEL_CONFIG = {
         EASY: { enabled: true, scoreMultiplier: 1.0, persistentHint: true },
         MEDIUM: { enabled: true, scoreMultiplier: 1.15, persistentHint: false },
-        HARD: { enabled: false, scoreMultiplier: 1.3, persistentHint: false }
+        HARD: { enabled: true, scoreMultiplier: 1.3, persistentHint: false }
       };
 
       // ===========================================
@@ -279,12 +295,11 @@
       const startBtn = document.getElementById('startBtn');
 
       startBtn.addEventListener('click', event => {
+        // If Hard fractions selected, persist selection but run inline (no redirect)
         if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
-          event.preventDefault();
-          event.stopImmediatePropagation();
           localStorage.setItem('selectedMode', 'FRAC');
           localStorage.setItem('selectedFractionLevel', 'HARD');
-          window.location.assign('advanced_fraction_quiz.html?from=main');
+          // continue — the init/start flow will start the game inline
         }
       }, true);
 
@@ -300,6 +315,10 @@
       const resultsTable = document.getElementById('resultsTable');
       const showLeaderboardBtn = document.getElementById('showLeaderboardBtn');
       const historyList = document.getElementById('historyList');
+      const workingPadToggleEl = document.getElementById('workingPadToggle');
+      const workingPadPanelEl = document.getElementById('workingPadPanel');
+      const workingPadInputEl = document.getElementById('workingPadInput');
+      const workingPadClearEl = document.getElementById('workingPadClear');
 
       let players = [];
       let qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
@@ -310,6 +329,37 @@
 
       let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "FRAC"
       let fractionLevel = "EASY";
+
+      // Working pad helpers (restore prior behavior)
+      function clearWorkingPad() {
+        if (workingPadInputEl) workingPadInputEl.value = '';
+      }
+
+      function setWorkingPadOpen(open) {
+        if (!workingPadPanelEl || !workingPadToggleEl) return;
+        workingPadPanelEl.classList.toggle('hidden', !open);
+        workingPadToggleEl.setAttribute('aria-expanded', String(open));
+        workingPadToggleEl.textContent = open ? '⌨ Hide working pad' : '⌨ Show working pad';
+        if (open) requestAnimationFrame(() => workingPadInputEl?.focus());
+      }
+
+      function updateWorkingPadVisibility(show) {
+        const pad = document.querySelector('.working-pad');
+        if (!pad) return;
+        pad.classList.toggle('hidden', !show);
+        if (!show) setWorkingPadOpen(false);
+      }
+
+      // Wire up working pad controls
+      if (workingPadToggleEl) {
+        workingPadToggleEl.addEventListener('click', () => {
+          const isHidden = workingPadPanelEl ? workingPadPanelEl.classList.contains('hidden') : true;
+          setWorkingPadOpen(isHidden);
+        });
+      }
+      if (workingPadClearEl) {
+        workingPadClearEl.addEventListener('click', () => clearWorkingPad());
+      }
 
       // ==== Audio for competition vibes ====
       let audioCtx = null;
@@ -375,115 +425,45 @@
       }
 
       function fmtFrac(n, d) {
-        return `${n}/${d}`;
+        return window.QuizCommon.fmtFrac(n, d);
       }
 
       // Render "n/d" plain strings as stacked HTML fractions
       function fmtFracHTML(n, d) {
-        return `<span class="frac"><span class="frac-num">${n}</span><span class="frac-den">${d}</span></span>`;
+        return window.QuizCommon.fmtFracHTML(n, d);
       }
       // Render a mixed number e.g. 2½ as inline HTML
       function fmtMixedHTML(whole, num, den) {
-        return `<span style="display:inline-flex;align-items:center;gap:1px;font-weight:800">${whole}${fmtFracHTML(num, den)}</span>`;
+        return window.QuizCommon.fmtMixedHTML(whole, num, den);
       }
       // Convert any "n/d" patterns in a text string to stacked HTML fractions
       function fracToHTML(text) {
-        return String(text).replace(/(\d+)\/(\d+)/g, (_, n, d) => fmtFracHTML(n, d));
+        return window.QuizCommon.fracToHTML(text);
       }
 
       function renderPieDividers(denominator) {
-        let html = "";
-        for (let i = 0; i < denominator; i++) {
-          const deg = (i * 360) / denominator;
-          html += `<div class="pie-divider" style="transform: translateX(-50%) rotate(${deg}deg)"></div>`;
-        }
-        return html;
+        return window.QuizCommon.renderPieDividers(denominator);
       }
 
       function renderFractionPie(numerator, denominator, showLabel = true) {
-        const angle = (numerator / denominator) * 360;
-        const gradient = `conic-gradient(var(--accent-color) 0deg ${angle}deg, #f1f5f9 ${angle}deg 360deg)`;
-        return `
-          <div class="fraction-hint">
-            ${showLabel ? `<div class="fraction-label">${fmtFrac(numerator, denominator)}</div>` : ''}
-            <div class="fraction-pie" style="background: ${gradient}">
-              ${renderPieDividers(denominator)}
-            </div>
-          </div>
-        `;
+        return window.QuizCommon.renderFractionPie(numerator, denominator, showLabel);
       }
 
       function renderComparePies(aNum, aDen, bNum, bDen) {
-        const aAngle = (aNum / aDen) * 360;
-        const bAngle = (bNum / bDen) * 360;
-        const aGrad = `conic-gradient(var(--accent-color) 0deg ${aAngle}deg, #f1f5f9 ${aAngle}deg 360deg)`;
-        const bGrad = `conic-gradient(var(--accent-color) 0deg ${bAngle}deg, #f1f5f9 ${bAngle}deg 360deg)`;
-        
-        return `
-          <div class="fraction-hint compare">
-            <div class="fraction-compare-item">
-              <div class="fraction-label">${fmtFrac(aNum, aDen)}</div>
-              <div class="fraction-pie" style="background: ${aGrad}">
-                ${renderPieDividers(aDen)}
-              </div>
-            </div>
-            <div class="fraction-compare-vs">vs</div>
-            <div class="fraction-compare-item">
-              <div class="fraction-label">${fmtFrac(bNum, bDen)}</div>
-              <div class="fraction-pie" style="background: ${bGrad}">
-                ${renderPieDividers(bDen)}
-              </div>
-            </div>
-          </div>
-        `;
+        return window.QuizCommon.renderComparePies(aNum, aDen, bNum, bDen);
       }
 
       // ===== FRACTION HELPERS =====
-      function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
-      function lcm(a, b) { return (a * b) / gcd(a, b); }
+      function gcd(a, b) { return window.QuizCommon.gcd(a, b); }
+      function lcm(a, b) { return window.QuizCommon.lcm(a, b); }
       // Parse a fraction string like "3/4" or a plain number to a float
-      function parseFracVal(s) {
-        if (typeof s === 'number') return s;
-        const parts = String(s).split('/');
-        if (parts.length === 2) return Number(parts[0]) / Number(parts[1]);
-        return Number(s);
-      }
-      function simplifyFrac(n, d) {
-        if (n === 0) return [0, 1];
-        const g = gcd(Math.abs(n), Math.abs(d));
-        return [n / g, d / g];
-      }
+      function parseFracVal(s) { return window.QuizCommon.parseFracVal(s); }
+      function simplifyFrac(n, d) { return window.QuizCommon.simplifyFrac(n, d); }
 
       // Build 4 MCQ options around a correct fraction result
       // doSimplify=false → keep the answer in its raw LCD form (medium mode)
       function makeFracDistractors(correctN, correctD, extraCandidates, doSimplify = true) {
-        const [sN, sD] = doSimplify ? simplifyFrac(correctN, correctD) : [correctN, correctD];
-        const correct = fmtFrac(sN, sD);
-        const correctVal = sN / sD;
-        const choices = new Set([correct]);
-        const vals = new Set([correctVal]);
-
-        function tryAdd(n, d) {
-          if (!n || !d || d <= 0 || n <= 0 || d > 12 || n > d) return;
-          // Keep distractors in same denominator form when not simplifying
-          const [an, ad] = doSimplify ? simplifyFrac(n, d) : [n, d];
-          const v = an / ad;
-          if ([...vals].some(x => Math.abs(x - v) < 1e-9)) return;
-          choices.add(fmtFrac(an, ad));
-          vals.add(v);
-        }
-
-        for (const [n, d] of (extraCandidates || [])) tryAdd(n, d);
-
-        let attempts = 0;
-        while (choices.size < 4 && attempts++ < 80) {
-          const d = doSimplify
-            ? Math.max(2, Math.min(12, correctD + Math.floor(Math.random() * 5) - 2))
-            : correctD; // for medium, keep all distractors in same LCD denominator
-          const n = Math.floor(Math.random() * (d - 1)) + 1;
-          tryAdd(n, d);
-        }
-        return { correct, options: shuffle([...choices]) };
+        return window.QuizCommon.makeFracDistractors(correctN, correctD, extraCandidates, doSimplify);
       }
 
       // ===== MEDIUM FRACTION GENERATORS =====
@@ -541,104 +521,22 @@
       // One guaranteed distractor = the unsimplified resN/lcd (a "didn't simplify" trap).
       // Other two = plausible wrong values (off-by-one in LCD, classic mistakes).
       function makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2) {
-        const [sN, sD] = simplifyFrac(resN, lcd);
-        const correct = fmtFrac(sN, sD);
-        const correctVal = sN / sD;
-        const alreadySimplified = (sN === resN && sD === lcd);
-
-        // displaySet tracks strings (so unsimplified trap can coexist with correct even though same value)
-        const displaySet = new Set([correct]);
-        // usedVals tracks numeric values of *wrong* options to avoid duplicates
-        const usedVals = new Set();
-
-        // Seed unsimplified form as a trap distractor (shown literally, not reduced)
-        if (!alreadySimplified) {
-          displaySet.add(fmtFrac(resN, lcd));
-          // note: don't add correctVal to usedVals — this trap has the same value on purpose
-        }
-
-        function tryFrac(n, d) {
-          if (displaySet.size >= 4) return;
-          if (!n || !d || d <= 0 || n <= 0 || n >= d) return;
-          const [an, ad] = simplifyFrac(n, d);
-          const v = an / ad;
-          if (Math.abs(v - correctVal) < 1e-9) return;  // skip correct value
-          if ([...usedVals].some(x => Math.abs(x - v) < 1e-9)) return;
-          displaySet.add(fmtFrac(an, ad));
-          usedVals.add(v);
-        }
-
-        // Priority distractors
-        tryFrac(resN + 1, lcd);
-        tryFrac(resN - 1, lcd);
-        tryFrac(n1 + n2, d1 + d2);  // "add num and denom" classic mistake
-        tryFrac(resN + 2, lcd);
-        tryFrac(resN - 2, lcd);
-        tryFrac(n1 + n2, lcd);       // forgot to convert one fraction
-
-        // Pad with random nearby values if still short
-        let attempts = 0;
-        while (displaySet.size < 4 && attempts++ < 100) {
-          const offset = (Math.floor(Math.random() * 9) - 4) || 5;
-          tryFrac(resN + offset, lcd);
-        }
-
-        // Always exactly 4
-        const options = shuffle([...displaySet].slice(0, 4));
-        return { correct, options };
+        return window.QuizCommon.makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2);
       }
 
       // ===== SOLUTION BUILDERS =====
       // Returns an HTML string showing step-by-step working for wrong-answer feedback.
 
       function buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, op) {
-        const f1 = lcd / d1, f2 = lcd / d2;
-        const conv1 = n1 * f1, conv2 = n2 * f2;
-        const [sN, sD] = simplifyFrac(resN, lcd);
-        const sym  = op === 'add' ? '+' : '−';
-        const word = op === 'add' ? 'Add' : 'Subtract';
-        const needSimplify = sN !== resN || sD !== lcd;
-        return (
-          `<div class="solution-box"><div class="solution-steps">` +
-          `<div class="step"><span class="step-num">1</span>Find LCD of ${d1} and ${d2}: <strong>LCD = ${lcd}</strong></div>` +
-          `<div class="step"><span class="step-num">2</span>Convert: ${fmtFracHTML(n1,d1)} × <sup>${f1}</sup>⁄<sub>${f1}</sub> = ${fmtFracHTML(conv1,lcd)}  |  ${fmtFracHTML(n2,d2)} × <sup>${f2}</sup>⁄<sub>${f2}</sub> = ${fmtFracHTML(conv2,lcd)}</div>` +
-          `<div class="step"><span class="step-num">3</span>${word}: ${fmtFracHTML(conv1,lcd)} ${sym} ${fmtFracHTML(conv2,lcd)} = ${fmtFracHTML(resN,lcd)}</div>` +
-          (needSimplify
-            ? `<div class="step"><span class="step-num">4</span>Simplify: ${fmtFracHTML(resN,lcd)} ÷ ${gcd(resN,lcd)} = ${fmtFracHTML(sN,sD)}</div>`
-            : '') +
-          `</div></div>`
-        );
+        return window.QuizCommon.buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, op);
       }
 
       function buildSameDenomSolution(n1, n2, d, op) {
-        const resN = op === 'add' ? n1 + n2 : n1 - n2;
-        const [sN, sD] = simplifyFrac(resN, d);
-        const sym  = op === 'add' ? '+' : '−';
-        const word = op === 'add' ? 'add' : 'subtract';
-        const needSimplify = sN !== resN || sD !== d;
-        return (
-          `<div class="solution-box"><div class="solution-steps">` +
-          `<div class="step"><span class="step-num">1</span>Same denominator — ${word} numerators: ${fmtFracHTML(n1,d)} ${sym} ${fmtFracHTML(n2,d)} = ${fmtFracHTML(resN,d)}</div>` +
-          (needSimplify
-            ? `<div class="step"><span class="step-num">2</span>Simplify: ${fmtFracHTML(resN,d)} ÷ ${gcd(resN,d)} = ${fmtFracHTML(sN,sD)}</div>`
-            : '') +
-          `</div></div>`
-        );
+        return window.QuizCommon.buildSameDenomSolution(n1, n2, d, op);
       }
 
       function buildCompareSolution(n1, d1, n2, d2) {
-        const cross1 = n1 * d2, cross2 = n2 * d1;
-        const rel = cross1 > cross2 ? '>' : '<';
-        const bigFrac = cross1 > cross2 ? fmtFracHTML(n1,d1) : fmtFracHTML(n2,d2);
-        return (
-          `<div class="solution-box"><div class="solution-steps">` +
-          `<div class="step"><span class="step-num">1</span>` +
-          `Cross-multiply — ${fmtFracHTML(n1,d1)} gets ${n1}×${d2} = <strong>${cross1}</strong>` +
-          `&emsp;${fmtFracHTML(n2,d2)} gets ${n2}×${d1} = <strong>${cross2}</strong></div>` +
-          `<div class="step"><span class="step-num">2</span>` +
-          `${cross1} ${rel} ${cross2}, so the larger fraction is ${bigFrac}</div>` +
-          `</div></div>`
-        );
+        return window.QuizCommon.buildCompareSolution(n1, d1, n2, d2);
       }
 
       function generateMediumAddDiffQuestion() {
@@ -716,14 +614,7 @@
       }
 
       function buildMixedToImproperSolution(whole, num, den) {
-        const newNum = whole * den + num;
-        return (
-          `<div class="solution-box"><div class="solution-steps">` +
-          `<div class="step"><span class="step-num">1</span>Multiply whole × denominator: ${whole} × ${den} = <strong>${whole * den}</strong></div>` +
-          `<div class="step"><span class="step-num">2</span>Add the numerator: ${whole * den} + ${num} = <strong>${newNum}</strong></div>` +
-          `<div class="step"><span class="step-num">3</span>Write over same denominator: ${fmtFracHTML(newNum, den)}</div>` +
-          `</div></div>`
-        );
+        return window.QuizCommon.buildMixedToImproperSolution(whole, num, den);
       }
 
       function generateMediumMixedToImproperQuestion() {
@@ -787,6 +678,20 @@
 
       // Fraction Generators
       function generateFractionQuestion(level) {
+        // Delegate to the advanced engine for HARD level when available
+        if (level === "HARD") {
+          if (window.AdvancedFractionEngine && typeof window.AdvancedFractionEngine.generateQuestion === 'function') {
+            try {
+              return window.AdvancedFractionEngine.generateQuestion();
+            } catch (e) {
+              console.error('AdvancedFractionEngine failed, falling back:', e);
+            }
+          } else {
+            console.warn('AdvancedFractionEngine not loaded; falling back to medium fraction generator.');
+            return generateMediumFractionQuestion();
+          }
+        }
+
         if (level === "MEDIUM") return generateMediumFractionQuestion();
 
         const types = ["identify", "equivalent", "compare", "simplify"];
@@ -1207,6 +1112,12 @@
           fractionHintEl.innerHTML = "";
         }
 
+        updateWorkingPadVisibility(currentMode === 'FRAC' && fractionLevel === 'HARD');
+
+        if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
+          clearWorkingPad();
+        }
+
         questionTextEl.innerHTML = fracToHTML(q.questionText || `${q.a} ${q.operator} ${q.b} = ?`);
         questionTextEl.classList.remove('fade-in');
         void questionTextEl.offsetWidth;
@@ -1341,8 +1252,8 @@
           feedbackEl.innerHTML = html;
           feedbackEl.style.color = "#dc2626";
 
-          // For MEDIUM diff-denom wrong answers → chalkboard modal handles everything
-          if (isFrac && fractionLevel === 'MEDIUM' && q?.solutionData) {
+          // For fraction questions with worked solutions (medium or advanced), show chalkboard modal
+          if (isFrac && (q?.solutionData || Array.isArray(q?.solutionSteps))) {
             feedbackEl.innerHTML = '';
             feedbackEl.classList.add('hidden');
             showChalkboardModal(q, () => {
@@ -1606,14 +1517,19 @@
           leaderboardDiv.classList.remove('hidden');
         });
 
-        // Restore saved mode
+        // Restore saved mode, optionally overridden by URL query params
+        const params = new URLSearchParams(location.search);
+        const paramMode = (params.get('mode') || '').toUpperCase();
+        const paramLevel = (params.get('level') || '').toUpperCase();
         const savedMode = localStorage.getItem('selectedMode');
-        if (savedMode) {
+        if (paramMode) {
+          currentMode = paramMode;
+        } else if (savedMode) {
           currentMode = savedMode;
-          document.querySelectorAll('.mode-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.mode === savedMode);
-          });
         }
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.mode === currentMode);
+        });
 
         // Mode listeners
         document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -1657,7 +1573,11 @@
         if (currentMode === "FRAC") {
           document.getElementById('fractionLevelSelection').style.display = "flex";
           const savedLevel = localStorage.getItem('selectedFractionLevel');
-          if (savedLevel) fractionLevel = savedLevel;
+          if (paramLevel) {
+            fractionLevel = paramLevel;
+          } else if (savedLevel) {
+            fractionLevel = savedLevel;
+          }
           updateLevelButtons();
         }
       })();
@@ -1979,9 +1899,31 @@
         const nextBtn = document.getElementById('solModalNextBtn');
         const sd = q.solutionData;
 
-        if (!sd) {
-          content.innerHTML = q.solution || '';
+        // Advanced engine provides `solutionSteps` (array of strings). Render those first when present.
+        if (Array.isArray(q.solutionSteps) && q.solutionSteps.length) {
+          const stepsHtml = q.solutionSteps.map((step, idx) => `
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Step ${idx + 1}</div>
+              <div class="sol-modal-step-math">${step}</div>
+            </div>
+            ${idx < q.solutionSteps.length - 1 ? '<div class="sol-modal-divider"></div>' : ''}
+          `).join('');
+          content.innerHTML = `
+            <div class="sol-modal-problem">${q.questionText || ''}</div>
+            <div class="sol-modal-divider"></div>
+            ${stepsHtml}
+          `;
           modal.classList.remove('hidden');
+          const typedWork = workingPadInputEl?.value.trim();
+          if (typedWork) {
+            content.innerHTML += `
+              <div class="sol-modal-divider"></div>
+              <div class="sol-modal-step">
+                <div class="sol-modal-step-lbl">Your working</div>
+                <div class="sol-modal-step-math" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;color:#d1d5db;">${QuizCommon.escapeHtml(typedWork)}</div>
+              </div>
+            `;
+          }
           nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };
           return;
         }
@@ -2206,6 +2148,15 @@
           </div>`;
         }
 
+        const typedWork = workingPadInputEl?.value.trim();
+        if (typedWork) {
+          html += `
+            <div class="sol-modal-divider"></div>
+            <div class="sol-modal-step">
+              <div class="sol-modal-step-lbl">Your working</div>
+              <div class="sol-modal-step-math" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;color:#d1d5db;">${QuizCommon.escapeHtml(typedWork)}</div>
+            </div>`;
+        }
         content.innerHTML = html;
         modal.classList.remove('hidden');
         nextBtn.onclick = () => { modal.classList.add('hidden'); onNext(); };

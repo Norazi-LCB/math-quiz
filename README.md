@@ -33,7 +33,7 @@ It retains the four-player competition model, live timer, speed and streak bonus
 - `index.html` — unified launcher that connects the main quiz to Advanced fractions.
 - `multiplication_quiz.html` — existing multiplication, missing-number, mixed-operation and Easy/Medium fraction quiz.
 - `multiplication_quiz.css` — shared visual styling.
-- `advanced_fraction_quiz.html` — playable Hard fraction competition.
+- `advanced_fraction_quiz.html` — redirect helper to `multiplication_quiz.html?mode=FRAC&level=HARD`.
 - `advanced_fraction_engine.js` — pure question generation, canonical formatting and validation engine.
 - `validate_advanced_fractions.js` — Node validation script.
 - `docs/ADVANCED_FRACTION_QUIZ_DRAFT.md` — reviewed implementation specification.
@@ -57,7 +57,7 @@ Using a local server is recommended because the launcher integrates the two quiz
 Direct entry points remain available:
 
 - `http://localhost:8000/multiplication_quiz.html`
-- `http://localhost:8000/advanced_fraction_quiz.html`
+- `http://localhost:8000/advanced_fraction_quiz.html` (redirects to the integrated Hard fraction experience)
 
 ## Advanced fraction validation
 
