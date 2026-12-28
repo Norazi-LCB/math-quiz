@@ -6,11 +6,15 @@ Prepare a behavior-preserving refactor of the browser quiz so its responsibiliti
 
 ## Implementation status
 
-The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 added regression tests first, then moved question routing and generation into [questions/](../questions/). The core page loads classic scripts in dependency order and keeps browser-facing functions available. The existing Hard engine remains separate. Storage, views and event handling remain in the core.
+The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 added regression tests first, then moved question routing and generation into [questions/](../questions/). The core page loads classic scripts in dependency order and keeps browser-facing functions available. The existing Hard engine remains separate. Views and event handling remain in the core.
 
 Phase 3 added ten regression tests against the Phase 2 baseline, then moved scoring, ranking, turn progression and round management into [session.js](../session.js) in separate commits. The module returns decisions and updated values. The page applies them to live players, renders feedback and writes saves.
 
 Match ranking uses points, then elapsed time. Equal results retain turn order. The cumulative leaderboard uses total points alone. At rollover the page still saves the increased targets before switching the player index. An immediate reload can therefore show the previous player. The regression suite records this behavior for a separate fix.
+
+Phase 4 added eleven regression tests before extracting [storage.js](../storage.js) and [history.js](../history.js). Storage handles setup preferences, the `currentGame` snapshot, recovery and access to `multQuizCompetitiveHistoryV1`. History builds ranked match records and calculates leaderboard and admin totals. The page supplies the browser storage, clock and random source. It still handles confirmation before clearing match history.
+
+For round-based games a save records questions per block, while match history records the full count per player. Preserve both formats when reading older data. Malformed history JSON currently produces an empty list for leaderboard and append operations. Admin reads propagate the parse error. This difference is covered by tests.
 
 Run `npm run test:core` for the Node regression suite and `npm run test:fractions` for the Hard validator. Run `npm run test:e2e` with Playwright and its browsers installed. The core suite uses a minimal DOM simulation and cannot verify browser interaction.
 
