@@ -4,6 +4,7 @@
   "private": true,
   "description": "Browser-based four-player maths quiz",
   "scripts": {
+    "test:core": "node --test tests/core-regression.cjs",
     "test:fractions": "node validate_advanced_fractions.js",
     "test:e2e": "playwright test"
   },
