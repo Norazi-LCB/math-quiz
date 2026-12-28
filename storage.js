@@ -37,7 +37,28 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
     getStorage().setItem(STATE_KEY, JSON.stringify(game));
   }
 
-  function readGame() { return getStorage().getItem(STATE_KEY); }
+  function recoverGame(applyGame, reportError) {
+    try {
+      const raw = getStorage().getItem(STATE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      // Old records may predate mode selection. Applying the roster can also
+      // fail, so keep it inside the same recovery boundary as the read.
+      applyGame({
+        currentMode: saved.currentMode || 'MULT',
+        fractionLevel: saved.fractionLevel || 'EASY',
+        currentPlayerIndex: saved.currentPlayerIndex,
+        qPerPlayer: saved.qPerPlayer,
+        matchId: saved.matchId,
+        players: saved.players || []
+      });
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
+    }
+  }
+
   function clearGame() { getStorage().removeItem(STATE_KEY); }
 
   function readHistory() { return getStorage().getItem(HISTORY_KEY); }
@@ -45,7 +66,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   function clearHistory() { getStorage().removeItem(HISTORY_KEY); }
 
   return {
-    readSetup, readLevel, saveMode, saveLevel, saveGame, readGame, clearGame,
+    readSetup, readLevel, saveMode, saveLevel, saveGame, recoverGame, clearGame,
     readHistory, writeHistory, clearHistory
   };
 }

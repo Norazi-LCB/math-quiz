@@ -1013,23 +1013,16 @@
       }
 
       function loadGameState() {
-        try {
-          const saved = quizStorage.readGame();
-          if (saved) {
-            const gameState = JSON.parse(saved);
-            currentMode = gameState.currentMode || "MULT";
-            fractionLevel = gameState.fractionLevel || "EASY";
-            currentPlayerIndex = gameState.currentPlayerIndex;
-            const roundRobinConfig = getRoundRobinConfig();
-            qPerPlayer = QuizSession.blockSize(roundRobinConfig, gameState.qPerPlayer);
-            matchId = gameState.matchId;
-            players = QuizSession.restorePlayers(gameState.players || [], roundRobinConfig, qPerPlayer);
-            return true;
-          }
-        } catch (e) {
-          console.error('Failed to load game state', e);
-        }
-        return false;
+        return quizStorage.recoverGame(saved => {
+          // Restore the header before deriving the round plan and replacing the roster.
+          currentMode = saved.currentMode;
+          fractionLevel = saved.fractionLevel;
+          currentPlayerIndex = saved.currentPlayerIndex;
+          const roundRobinConfig = getRoundRobinConfig();
+          qPerPlayer = QuizSession.blockSize(roundRobinConfig, saved.qPerPlayer);
+          matchId = saved.matchId;
+          players = QuizSession.restorePlayers(saved.players, roundRobinConfig, qPerPlayer);
+        }, error => console.error('Failed to load game state', error));
       }
 
       function clearGameState() {
