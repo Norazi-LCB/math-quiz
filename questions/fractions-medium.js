@@ -69,12 +69,15 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       attempts++;
     } while ((d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) && attempts < 80);
 
-    if (d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) return generateMediumAddDiffQuestion();
+    if (d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) {
+      // Repeated invalid draws still yield a valid 1/2 and 1/3 problem.
+      [n1, d1, n2, d2, lcd, resN] = [1, 2, 1, 3, 6, 5];
+    }
 
     const { correct, options } = makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2);
     return {
       correct, options, type: 'mcq',
-      questionText: `${fmtFrac(n1, d1)} + ${fmtFrac(n2, d2)} = ?`,
+      questionText: `Choose the answer in simplest form.<br>${fmtFrac(n1, d1)} + ${fmtFrac(n2, d2)} = ?`,
       solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'add'),
       solutionData: { n1, d1, n2, d2, lcd, resN, op: 'add' },
       meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'addDiff' }
@@ -93,12 +96,15 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       attempts++;
     } while ((d1 === d2 || lcd === d1 || lcd === d2 || resN <= 0 || resN >= lcd) && attempts < 80);
 
-    if (d1 === d2 || lcd === d1 || lcd === d2 || resN <= 0 || resN >= lcd) return generateMediumSubDiffQuestion();
+    if (d1 === d2 || lcd === d1 || lcd === d2 || resN <= 0 || resN >= lcd) {
+      // Repeated invalid draws still yield a valid 1/2 and 1/3 problem.
+      [n1, d1, n2, d2, lcd, resN] = [1, 2, 1, 3, 6, 1];
+    }
 
     const { correct, options } = makeMediumDiffFracOptions(resN, lcd, n1, d1, n2, d2);
     return {
       correct, options, type: 'mcq',
-      questionText: `${fmtFrac(n1, d1)} − ${fmtFrac(n2, d2)} = ?`,
+      questionText: `Choose the answer in simplest form.<br>${fmtFrac(n1, d1)} − ${fmtFrac(n2, d2)} = ?`,
       solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'sub'),
       solutionData: { n1, d1, n2, d2, lcd, resN, op: 'sub' },
       meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'subDiff' }
@@ -118,6 +124,9 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       (d1 === d2 || n1 === n2 || Math.abs(n1 / d1 - n2 / d2) < 0.06) && attempts < 60
     );
 
+    if (d1 === d2 || n1 === n2 || Math.abs(n1 / d1 - n2 / d2) < 0.06) {
+      [n1, d1, n2, d2] = [2, 3, 3, 5];
+    }
     const val1 = n1 / d1, val2 = n2 / d2;
     const correct = val1 > val2 ? fmtFrac(n1, d1) : fmtFrac(n2, d2);
     return {

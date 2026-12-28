@@ -24,7 +24,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
     const game = {
       currentMode, fractionLevel, currentPlayerIndex, qPerPlayer, matchId,
       players: players.map(p => ({
-        name: p.name,
+        id: p.id, name: p.name,
         score: p.score,
         questionsDone: p.questionsDone,
         totalTime: p.totalTime,
@@ -37,6 +37,21 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
     getStorage().setItem(STATE_KEY, JSON.stringify(game));
   }
 
+  const isCount = n => Number.isSafeInteger(n) && n >= 0;
+
+  function validProgress(p) {
+    if (typeof p?.name !== 'string' || (p.id != null && (typeof p.id !== 'string' || !p.id))) return false;
+    if (![p.score, p.questionsDone, p.points, p.correctStreak].every(isCount) ||
+        !Number.isFinite(p.totalTime) || p.totalTime < 0 ||
+        p.correctStreak > p.score || p.score > p.questionsDone) return false;
+    // Early saves omit the cumulative target and maximum. Preserve an explicit
+    // zero target, which can mean this player is sitting out a block.
+    if (p.targetQuestions != null && !isCount(p.targetQuestions)) return false;
+    if (p.maxQuestions != null && (!isCount(p.maxQuestions) ||
+        p.questionsDone > p.maxQuestions || p.targetQuestions > p.maxQuestions)) return false;
+    return true;
+  }
+
   function recoverGame(applyGame, reportError) {
     try {
       const raw = getStorage().getItem(STATE_KEY);
@@ -44,11 +59,15 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
       const saved = JSON.parse(raw);
       // Validate before applying any part of the snapshot to the live game.
       if (!Array.isArray(saved?.players) || !saved.players.length ||
-          !saved.players.every(p => typeof p?.name === 'string') ||
+          !saved.players.every(validProgress) ||
+          !isCount(saved.qPerPlayer) || saved.qPerPlayer === 0 ||
+          (saved.matchId != null && typeof saved.matchId !== 'string') ||
           !Number.isInteger(saved.currentPlayerIndex) || saved.currentPlayerIndex < 0 ||
           saved.currentPlayerIndex >= saved.players.length) {
         throw new TypeError('Invalid saved roster or current player');
       }
+      const ids = saved.players.map(p => p.id).filter(id => id != null);
+      if (new Set(ids).size !== ids.length) throw new TypeError('Duplicate player ID');
       applyGame({
         currentMode: saved.currentMode || 'MULT',
         fractionLevel: saved.fractionLevel || 'EASY',

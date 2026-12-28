@@ -66,46 +66,59 @@ function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopic
     };
   }
 
+  function explainIntegerSum(a, b) {
+    if (a === 0 || b === 0) return 'Adding zero leaves the other number unchanged.';
+    if (a === -b) return 'These numbers are opposites. They cancel out, so their sum is zero.';
+    if (Math.sign(a) === Math.sign(b)) {
+      return 'Both numbers have the same sign. Add their sizes and keep that sign.';
+    }
+    const larger = Math.abs(a) > Math.abs(b) ? a : b;
+    return `The signs differ. Subtract the smaller size from the larger and keep the sign of ${formatSignedInteger(larger)}.`;
+  }
+
   function generateIntegerOrderQuestion() {
     const kind = Math.floor(random() * 4);
-    let a, b, c, correct, questionText, solutionSteps;
+    let a, b, c, correct, wrongOperation, questionText, solutionSteps;
 
     if (kind === 0) {
       a = Math.floor(random() * 25) - 12;
       b = Math.floor(random() * 21) - 10;
       correct = a + b;
+      wrongOperation = a - b;
       questionText = `Calculate: ${formatSignedInteger(a)} + (${formatSignedInteger(b)})`;
       solutionSteps = [
-        `When adding integers with the same sign, add their sizes and keep the sign. With different signs, subtract the smaller size from the larger and keep the sign of the number with the larger size.`,
-        `${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(correct)}.`,
-        `A quick check: the answer's sign follows the larger-sized number when the signs differ.`
+        explainIntegerSum(a, b),
+        `${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(correct)}.`
       ];
     } else if (kind === 1) {
       a = Math.floor(random() * 25) - 12;
       b = Math.floor(random() * 21) - 10;
       correct = a - b;
+      wrongOperation = a + b;
       questionText = `Calculate: ${formatSignedInteger(a)} − (${formatSignedInteger(b)})`;
       solutionSteps = [
         `Subtracting an integer is the same as adding its opposite. So ${formatSignedInteger(a)} − (${formatSignedInteger(b)}) becomes ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}).`,
-        `Now add the integers: ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}) = ${formatSignedInteger(correct)}.`,
-        `This is why subtracting a negative changes into addition.`
+        explainIntegerSum(a, -b),
+        `Now add the integers: ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}) = ${formatSignedInteger(correct)}.`
       ];
     } else if (kind === 2) {
       a = Math.floor(random() * 25) - 12;
       b = Math.floor(random() * 8) + 2;
       c = Math.floor(random() * 8) + 2;
       correct = a + b * c;
+      wrongOperation = (a + b) * c;
       questionText = `Calculate: ${formatSignedInteger(a)} + ${b} × ${c}`;
       solutionSteps = [
         `Order of operations says multiplication comes before addition, so do ${b} × ${c} first.`,
         `${b} × ${c} = ${b * c}. Now add that to ${formatSignedInteger(a)}: ${formatSignedInteger(a)} + ${b * c} = ${formatSignedInteger(correct)}.`,
-        `Doing the addition first would change the expression, so the order matters.`
+        `Without brackets, do the multiplication first even when the addition is written first.`
       ];
     } else {
       a = Math.floor(random() * 21) - 10;
       b = Math.floor(random() * 21) - 10;
       c = Math.floor(random() * 8) + 2;
       correct = (a + b) * c;
+      wrongOperation = a + b * c;
       questionText = `Calculate: (${formatSignedInteger(a)} + (${formatSignedInteger(b)})) × ${c}`;
       solutionSteps = [
         `Brackets come first, so add inside them: ${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(a + b)}.`,
@@ -114,11 +127,19 @@ function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopic
       ];
     }
 
+    // Usually offer nearby answers on both sides. Sometimes group them
+    // on one side so the largest and smallest choices can also be right.
+    const below = correct - (1 + Math.floor(random() * 3));
+    const above = correct + (1 + Math.floor(random() * 3));
+    const spread = random();
+    let nearby;
+    if (spread < 0.6) nearby = [below, above, random() < 0.5 ? below - 1 : above + 1];
+    else if (spread < 0.8) nearby = [below, below - 1, below - 2];
+    else nearby = [above, above + 1, above + 2];
+
     return {
       correct,
-      options: makeNumericMcqOptions(correct, [
-        correct + 1, correct - 1, correct + 2, correct * 2
-      ]),
+      options: makeNumericMcqOptions(correct, [wrongOperation, ...nearby], 1, { allowNegative: true }),
       type: 'mcq',
       questionText,
       solution: formatTopicSolution(solutionSteps)

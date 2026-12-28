@@ -1,11 +1,11 @@
 // Classic script bindings keep the existing page and test configuration semantics.
 const GAME_CONFIG = {
-  // Edit players here
+  // Keep IDs with their players when renaming or reordering the roster.
   players: [
-    { name: "Nur Adiva" },
-    { name: "Nur Ayaana" },
-    { name: "Nur Azim" },
-    { name: "Nur Auliya" }
+    { id: "player-1", name: "Nur Adiva" },
+    { id: "player-2", name: "Nur Ayaana" },
+    { id: "player-3", name: "Nur Azim" },
+    { id: "player-4", name: "Nur Auliya" }
   ],
 
   // Times tables for first factor

@@ -22,7 +22,13 @@ const questionRegistry = createQuestionRegistry(questionTools, {
 
 function nextMixedTopic() { return questionRegistry.nextMixedTopic(); }
 function nextAlgebraTopic() { return questionRegistry.nextAlgebraTopic(); }
-function generateQuestion() { return questionRegistry.generate(currentMode); }
+function generateQuestion() {
+  const player = players[currentPlayerIndex];
+  return questionRegistry.generate(currentMode, player && {
+    matchId, seat: currentPlayerIndex, done: player.questionsDone,
+    block: QuizSession.blockSize(getRoundRobinConfig(), GAME_CONFIG.defaultQuestionsPerPlayer)
+  });
+}
 
 function isHardFracMode() {
   return QuizSession.isHardFraction(currentMode, fractionLevel);
@@ -56,7 +62,8 @@ const HISTORY_KEY = QuizCommon.HISTORY_KEY;
 const quizStorage = createQuizStorage(() => localStorage, QuizCommon);
 const quizHistory = createQuizHistory(quizStorage, QuizSession, {
   now: () => new Date(),
-  random: () => Math.random()
+  random: () => Math.random(),
+  roster: GAME_CONFIG.players
 });
 
 const scoreboardEl = document.getElementById('scoreboard');
@@ -106,7 +113,7 @@ function updateWorkingPadVisibility(show) { quizView.updateWorkingPadVisibility(
 function ensureAudioContext() { QuizCommon.ensureAudioContext(); }
 function playBeepCorrect() { QuizCommon.playBeepCorrect(); }
 function playBeepWrong() { QuizCommon.playBeepWrong(); }
-function shuffle(array) { return QuizCommon.shuffle(array); }
+function shuffle(array, random) { return QuizCommon.shuffle(array, random); }
 
 function initPlayersFromConfig() {
   players = QuizSession.createPlayers(GAME_CONFIG.players || [], getRoundRobinConfig(), qPerPlayer);
@@ -211,7 +218,9 @@ function generateFractionQuestion(level) {
     } else {
       console.warn('AdvancedFractionEngine not loaded; falling back to medium fraction generator.');
     }
-    return generateMediumFractionQuestion();
+    const fallback = generateMediumFractionQuestion();
+    fallback.questionText = `Medium fallback (×${FRACTION_LEVEL_CONFIG.MEDIUM.scoreMultiplier})<br>` + fallback.questionText;
+    return fallback;
   }
 
   if (level === "MEDIUM") return generateMediumFractionQuestion();
@@ -325,8 +334,8 @@ function showQuestion() {
   startTimer();
 }
 
-function getScoreMultiplier() {
-  return QuizSession.scoreMultiplier(currentMode, fractionLevel, FRACTION_LEVEL_CONFIG);
+function getScoreMultiplier(question) {
+  return QuizSession.scoreMultiplier(currentMode, question?.meta?.level ?? fractionLevel, FRACTION_LEVEL_CONFIG);
 }
 
 function advanceQuestion() {
@@ -348,7 +357,7 @@ function tryStorage(operation, fallback) {
 
 function handleAnswer(player, chosen, correct, timeTaken, q) {
   quizView.disableAnswers();
-  const multiplier = getScoreMultiplier();
+  const multiplier = getScoreMultiplier(q);
   const outcome = QuizSession.scoreAnswer(player, chosen, correct, timeTaken, multiplier);
   Object.assign(player, outcome.progress);
   const advanceDelay = outcome.isCorrect ? GAME_CONFIG.autoAdvanceDelayMs : null;
@@ -486,12 +495,16 @@ function buildSimplifyArrowSVG(resN, lcd, sN, sD, g) {
 function buildSmLcdLadder(d1, d2, lcd, color1, color2) {
   return solutionView.buildSmLcdLadder(d1, d2, lcd, color1, color2);
 }
-function showChalkboardModal(q, onNext) {
-  return solutionView.showChalkboardModal(q, onNext);
+function showChalkboardModal(q, onNext, reduction) {
+  return solutionView.showChalkboardModal(q, onNext, reduction);
 }
 
 function startOrResume() {
   if (loadGameState()) {
+    if (!matchId) {
+      matchId = quizHistory.identifyMatch().id;
+      tryStorage(saveGameState);
+    }
     quizView.showGame();
     showPlayerReady();
     return;
@@ -506,7 +519,7 @@ function startOrResume() {
 
   quizView.showGame();
   currentPlayerIndex = 0;
-  matchId = null;
+  matchId = quizHistory.identifyMatch().id;
   showQuestion();
 }
 
@@ -650,7 +663,7 @@ function bindResultControls() {
     }
   }, true);
   bindWorkingPad();
-  quizView.renderOrder(GAME_CONFIG.players);
+  quizView.renderOrder(QuizSession.labelRoster(GAME_CONFIG.players));
   if (loadGameState()) {
     const newGameBtn = quizView.showResume();
     newGameBtn.addEventListener('click', () => {

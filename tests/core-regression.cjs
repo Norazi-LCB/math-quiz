@@ -99,7 +99,8 @@ function quiz(mode, level = 'EASY', saved, initial = {}, storageOverride) {
   };
 }
 
-// Captured before extraction. Each digest includes answer types, option order, visuals,
+// Baselines include the Phase 8 decimal, integer and fraction corrections.
+// Each digest includes answer types, option order, visuals,
 // solution markup, solution data/steps and metadata, as well as the prompts.
 const streams = {
   'MULT': 'bd3971876907167658def6ead0723c6740eac59eb3fa9a86c153b20d824169e8',
@@ -107,16 +108,16 @@ const streams = {
   'SUB': '9eeec2a06c62f191c4ddade4330ff9a569a583389c5e9333936f730e5c9a9a75',
   'DIV': 'c47ea17f4c9c8c40acabeb9c7bc446e4a70b09805113976fda893a2c5a22b8f8',
   'MISSING': 'e42a58453df9923ce0ab271437d0d62c55884f9fe53c54dff8c7e9cdd49af5d7',
-  'MIXED': '7bfd10aa0b66ed72a5bc4d9b96d6b0d6f3ab147590d91190b057a8511093b5fd',
-  'DECIMAL': '26cf6c6a14170b57062fa66911e9e481936532b7e6b1d4176a0b7ea60f37c67e',
-  'PERCENT': 'e89255ecf72ef44d298f7e36b50eb584f42af694cf2bbd03ac649efec8495204',
+  'MIXED': '0092b914c0fda2cf27cfc8e3a3076b32d546666ea550110a2580002193bfcedd',
+  'DECIMAL': 'd21ac01899f1439bf83dd9c377f1ecb8d815a65461a92543b9e9ffcac536c6dc',
+  'PERCENT': '6dc8fce8e17db6546142479ab9d63db8211e435eb87615251d8d57d6e00189d4',
   'RATIO': '76ca57fc9ca823ea9cb411337a056d1c21f6ad590830716c1fceb2c553d0ebc5',
   'ALGEBRA': '422b2f8493af1ffd7b93109a67b582703599f611edf4db02c4cbc8750cc49fc9',
-  'INTEGER_ORDER': 'e630ba3bb061a156a959f5f85a1424659ab42f9d756376dc2ad263e38d89d416',
-  'TOPIC_MIXED': 'eb6471b90900328a0c02be03dfaf5a56a50d46747369342d6fad0fa9a48f61af',
-  'ALGEBRA_MIXED': '868cf516d71a479e1047dbe238051103f1a7f28370e2dac9b94438697499ceb7',
+  'INTEGER_ORDER': 'b0044e83ec6a867e34d160710104d46aabbf27bc7d08bb597de2f9940979b841',
+  'TOPIC_MIXED': '72e3bf7808f8f50236cede7216bcaddb07513fd4bc2cbb9a18383a5280245469',
+  'ALGEBRA_MIXED': 'ae82adc716a41639993dc9b68fef86ff4ea94da8e525cbd6f9baa9814328c8fc',
   'FRAC/EASY': 'be2834d24bda6ef0c6d90085bef8861d409ab5749b59299d857e4ba72c709011',
-  'FRAC/MEDIUM': '0c299459e2cd64783f4387682b0abe8a31985688ef21fa7b6701fd8e6b645c34',
+  'FRAC/MEDIUM': '3c6f7923311597ea1687b1766de13df0f14db710ce864cf41d262c6362e6c1a2',
   'FRAC/HARD': '2c71915d390c0915838a08b95e5f9f0c002ce074292516fc4cb8fbd59915d8f4'
 };
 for (const [route, expected] of Object.entries(streams)) {
@@ -145,17 +146,57 @@ test('generator facades see Math.random replacements made after startup', () => 
   assert.equal(page.generatePercentQuestion().questionText, 'Write 0.8 as a percentage.');
 });
 
-for (const mode of ['TOPIC_MIXED', 'ALGEBRA_MIXED']) {
-  test(mode + ' carries the shuffled deck across player changes', () => {
-    const uninterrupted = quiz(mode);
-    const expected = uninterrupted.run('Array.from({length: 6}, () => generateQuestion())');
-    const { get, run } = quiz(mode);
-    get('startBtn').click(); // Starts with question one.
-    run('for (let n = 1; n < 5; n++) generateQuestion()');
-    run('players[currentPlayerIndex].questionsDone = getPlayerTargetQuestions(players[currentPlayerIndex]); showQuestion()');
-    get('proceedBtn').click();
-    assert.equal(run('currentPlayerIndex'), 1);
-    assert.equal(JSON.stringify(run('generateQuestion()')), JSON.stringify(expected[5]));
+// A learner's share of each topic must not depend on another learner's draws.
+function family(q) {
+  if (q.operator) return q.operator;
+  if (q.questionText.startsWith('Calculate:')) return 'integers';
+  if (/^(Solve:|If x)/.test(q.questionText)) return 'algebra';
+  if (q.questionText.includes(':')) return 'ratio';
+  if (/%|percentage/.test(q.questionText)) return 'percent';
+  assert.match(q.questionText, /^\d+\.\d+ [−+] /);
+  return 'decimal';
+}
+
+for (const [mode, rounds, size, totals] of [
+  ['TOPIC_MIXED', 3, 5, [5, 5, 5]],
+  ['ALGEBRA_MIXED', 3, 5, [7, 8]],
+  ['MIXED', 1, 7, [1, 1, 1, 1, 1, 2]]
+]) {
+  test(mode + ' gives every seat the same quotas, independently shuffled and stable on resume', () => {
+    const { get, run, page, savedGame } = quiz(mode);
+    page.Date = class extends Date { constructor() { super(123456789); } };
+    const generated = page.generateQuestion;
+    let first;
+    page.generateQuestion = () => (first = generated());
+    get('startBtn').click();
+    const draws = [[], [], [], []];
+    for (let r = 0; r < rounds; r++) {
+      let expected;
+      for (let i = 0; i < draws.length; i++) {
+        const turn = [];
+        for (let n = 0; n < size; n++) {
+          run(`currentPlayerIndex = ${i}; players[${i}].questionsDone = ${r * size + n}; players[${i}].targetQuestions = ${(r + 1) * size}`);
+          const next = family(generated());
+          if (!i && !r && !n) assert.equal(next, family(first));
+          if (i === 1 && n === 2) {
+            page.saveGameState();
+            const resumed = quiz('MULT', 'EASY', savedGame());
+            resumed.get('startBtn').click();
+            assert.equal(family(resumed.page.generateQuestion()), next);
+          }
+          turn.push(next);
+        }
+        draws[i].push(...turn);
+        expected ??= [...turn].sort();
+        assert.deepEqual([...turn].sort(), expected);
+        assert.equal(new Set(turn).size, totals.length);
+      }
+    }
+    for (const list of draws) {
+      const counts = [...new Set(list)].map(t => list.filter(x => x === t).length);
+      assert.deepEqual(counts.sort(), totals);
+    }
+    assert.ok(new Set(draws.map(list => list.join(','))).size > 1);
   });
 }
 
@@ -226,7 +267,7 @@ test('speed rounds before the multiplier and a miss restarts the streak', () => 
   assert.equal(p.points, 287);
   page.handleAnswer(p, 1, 1, 1, {});
   assert.equal(p.points, 515);
-  assert.match(get('feedback').textContent, /\+228 pts .*45 speed .*30 streak x 1\.3/);
+  assert.match(get('feedback').textContent, /\+228 pts .*45 speed .*30 streak\) × 1\.3/);
   page.handleAnswer(p, '2/4', '1/2', 10, {});
   assert.equal(p.correctStreak, 0);
   assert.match(get('feedback').innerHTML, /need to simplify/);
@@ -468,7 +509,7 @@ test('write and remove failures propagate, including after assigning a new match
   assert.ok(run('matchId'));
 });
 
-test('match history appends past historyLimit, reuses IDs and projects ranked players', () => {
+test('match history preserves older records and appends each match ID only once', () => {
   const { page, run, history, storage } = quiz('FRAC', 'HARD');
   storage.set(historyKey, JSON.stringify(Array.from({ length: 10 }, (_, id) => ({ id }))));
   const fixedTime = '2025-01-02T03:04:05.000Z';
@@ -478,11 +519,10 @@ test('match history appends past historyLimit, reuses IDs and projects ranked pl
   page.saveSessionToHistory([winner]);
   run('Math.random = () => { throw new Error("unexpected redraw"); }');
   page.saveSessionToHistory([winner]);
-  assert.equal(history().length, 12);
+  assert.equal(history().length, 11);
   assert.deepEqual(history()[0], { id: 0 });
-  assert.deepEqual(history()[10], history()[11]);
   assert.deepEqual(history()[10], {
-    id: (0.123456789).toString(36).slice(2, 10), timestamp: fixedTime,
+    id: Date.parse(fixedTime).toString(36) + '-' + (0.123456789).toString(36).slice(2, 10), timestamp: fixedTime,
     players: [{ name: 'First', points: 150, score: 1, questionsDone: 1, totalTime: 2 }],
     config: {
       baseTables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], otherMin: 1, otherMax: 12,
@@ -595,7 +635,7 @@ test('quiz draws a fraction hint, disables answers, and restores controls after 
   assert.equal(get('answerInput').disabled, false);
   assert.equal(get('game').classList.contains('wrong-shake'), false);
   get('choices').children[0].onclick();
-  assert.equal(get('feedback').textContent, '✅ Correct! +150 pts (100 base + 50 speed + 0 streak x 1.0)');
+  assert.equal(get('feedback').textContent, '✅ Correct! +150 pts (100 base + 50 speed + 0 streak) × 1.0');
   assert.equal(get('feedback').style.color, '#16a34a');
   assert.ok(get('game').classList.contains('correct-flash'));
 });
@@ -933,7 +973,7 @@ test('typed answers must match the entire value, not a truncated prefix', () => 
 test('Medium feedback displays the actual multiplier', () => {
   const { page, get } = quiz('FRAC', 'MEDIUM');
   page.handleAnswer(player('Test'), 1, 1, 10, {});
-  assert.match(get('feedback').textContent, /\+115 pts .*x 1\.15\)/);
+  assert.match(get('feedback').textContent, /\+115 pts .*× 1\.15$/);
 });
 
 test('the resumed player alone is highlighted, even with duplicate names', () => {
@@ -1008,4 +1048,139 @@ test('legacy fraction redirect honors explicit levels and works without storage'
   assert.equal(redirect('?level=medium', () => 'EASY'), 'MEDIUM');
   assert.equal(redirect('', () => 'EASY'), 'EASY');
   assert.equal(redirect('', () => { throw Error('blocked'); }), 'HARD');
+});
+
+test('Hard fallback labels and scores the delivered level without changing the round rules', () => {
+  for (const engine of [undefined, { generateQuestion() { throw Error('unavailable'); } }]) {
+    const { page, get, savedGame, run } = quiz('FRAC', 'HARD');
+    page.AdvancedFractionEngine = engine;
+    const generate = page.generateQuestion;
+    let question;
+    page.generateQuestion = () => (question = generate());
+    get('startBtn').click();
+    assert.equal(question.meta.level, 'MEDIUM');
+    assert.match(get('questionText').innerHTML, /Medium/);
+    get('choices').children[question.options.indexOf(question.correct)].onclick();
+    assert.equal(savedGame().players[0].points, 173);
+    assert.match(get('feedback').textContent, /1\.15/);
+    assert.equal(run('fractionLevel'), 'HARD');
+    assert.equal(savedGame().players[0].maxQuestions, 9);
+  }
+});
+
+test('an equivalent answer explains the missing reduction on the visible chalkboard', () => {
+  const { page, get } = quiz('FRAC', 'MEDIUM');
+  const p = player('Test');
+  page.handleAnswer(p, '33/42', '11/14', 5, {
+    meta: { level: 'MEDIUM', subtype: 'addDiff' },
+    solutionData: { n1: 2, d1: 7, n2: 3, d2: 6, lcd: 42, resN: 33, op: 'add' }
+  });
+  assert.equal(p.questionsDone, 1);
+  assert.equal(p.points, 0);
+  assert.equal(get('solutionModal').classList.contains('hidden'), false);
+  assert.match(get('solModalContent').innerHTML, /equivalent/i);
+  assert.match(get('solModalContent').innerHTML, /both .* by 3/i);
+  page.handleAnswer(p, '16/21', '11/14', 5, {
+    solutionData: { n1: 2, d1: 7, n2: 3, d2: 6, lcd: 42, resN: 33, op: 'add' }
+  });
+  assert.doesNotMatch(get('solModalContent').innerHTML, /is equivalent to/i);
+});
+
+test('invalid progress never enters scoring or displaces the original saved data', () => {
+  for (const bad of [{ name: 'A' }, { ...player('A'), score: 2 }, { ...player('A'), totalTime: -1 },
+    { ...player('A'), points: null }, { ...player('A'), questionsDone: 0.5 },
+    { ...player('A'), correctStreak: '0' }, { ...player('A'), targetQuestions: 6, maxQuestions: 5 }]) {
+    const saved = { currentPlayerIndex: 0, players: [bad], qPerPlayer: 7 };
+    const { page, savedGame, run } = quiz('MULT', 'EASY', saved);
+    assert.equal(page.loadGameState(), false);
+    assert.equal(run('players.length'), 0);
+    assert.deepEqual(savedGame(), saved);
+  }
+});
+
+test('a resumed match carries its original identity and cannot count twice', () => {
+  const { page, get, savedGame, history, storage } = quiz('MULT');
+  get('startBtn').click();
+  page.saveGameState();
+  const saved = savedGame();
+  assert.ok(saved.matchId);
+  page.endGame();
+  assert.equal(history()[0].id, saved.matchId);
+  const again = quiz('MULT', 'EASY', saved, { [historyKey]: storage.get(historyKey) });
+  again.get('startBtn').click();
+  again.page.endGame();
+  assert.deepEqual(again.history(), history());
+});
+
+test('namesakes stay separate in ranked history even when the winner changes', () => {
+  const { run, page, get, history } = quiz('MULT');
+  run("GAME_CONFIG.players = [{id:'a', name:'Alex'}, {id:'b', name:'Alex'}]");
+  get('startBtn').click();
+  page.saveGameState();
+  page.loadGameState();
+  run('players[0].points = 20; players[1].points = 10; endGame()');
+  run("matchId = 'second'; players[0].points = 5; players[1].points = 30; endGame()");
+  assert.deepEqual(history()[0].players.map(p => p.id), ['a','b']);
+  assert.equal(new Set(history()[0].players.map(p => p.name)).size, 2);
+  assert.deepEqual(history()[1].players.map(p => p.id), ['b','a']);
+  page.loadLeaderboard();
+  page.renderAdminDashboard();
+  assert.deepEqual(get('historyList').children.map(row => row.innerHTML.match(/(\d+) pts/)[1]), ['40','25']);
+  const stats = get('#playerStatsTable tbody').children;
+  assert.equal(stats.length, 2);
+  for (const row of stats) assert.match(row.innerHTML, /<td>50%<\/td>/);
+});
+
+test('Medium half-points round up after scaling the entire base, speed and streak subtotal', () => {
+  const {page, get} = quiz('FRAC', 'MEDIUM');
+  const p = player('Test');
+  page.handleAnswer(p, 1, 1, 8, {});
+  assert.equal(p.points, 127); // 110 × 1.15 = 126.5
+  page.handleAnswer(p, 1, 1, 0, {});
+  assert.equal(p.points, 127 + 196); // 170 × 1.15 = 195.5
+  assert.match(get('feedback').textContent, /\(100 base \+ 50 speed \+ 20 streak\) × 1\.15/);
+});
+
+test('history counts repeated IDs once and preserves separate legacy matches without IDs', () => {
+  const {page, get, storage} = quiz('MULT');
+  const single = { id:'same', players:[{ ...player('T'), points:10 }] };
+  const old = { players:[{name:'T', points:20}] };
+  const raw = JSON.stringify([single, single, old, old]);
+  storage.set(historyKey, raw);
+  page.loadLeaderboard();
+  assert.match(get('historyList').children[0].innerHTML, /50 pts .*3 matches/);
+  page.renderAdminDashboard();
+  assert.equal(get('#matchHistoryTable tbody').children.length, 3);
+  assert.equal(storage.get(historyKey), raw);
+});
+
+test('legacy totals stay linked to an unambiguous roster name after adding player IDs', () => {
+  const {run, get, page, storage} = quiz('MULT');
+  get('startBtn').click();
+  const name = run('players[0].name');
+  storage.set(historyKey, JSON.stringify([{players:[{name,points:10}]}]));
+  run('players[0].points = 25; endGame()');
+  page.loadLeaderboard();
+  assert.match(get('historyList').children[0].innerHTML, /35 pts .*2 matches/);
+  assert.equal(get('historyList').children.length, 4);
+});
+
+test('a saved roster cannot assign the same identity to two players', () => {
+  const saved = legacyGame();
+  saved.players[0].id = saved.players[1].id = 'repeat';
+  const { page, savedGame } = quiz('MULT', 'EASY', saved);
+  assert.equal(page.loadGameState(), false);
+  assert.deepEqual(savedGame(), saved);
+});
+
+test('a pre-ID match acquires its ID on resume and keeps it on the next reload', () => {
+  const saved = legacyGame();
+  saved.matchId = null;
+  const first = quiz('MULT', 'EASY', saved);
+  first.get('startBtn').click();
+  const upgraded = first.savedGame();
+  assert.ok(upgraded.matchId);
+  const second = quiz('MULT', 'EASY', upgraded);
+  second.get('startBtn').click();
+  assert.equal(second.run('matchId'), upgraded.matchId);
 });

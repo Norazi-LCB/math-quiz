@@ -127,3 +127,28 @@ test('the legacy Advanced link carries Hard through the launcher without changin
   await quiz.locator('#startBtn').click();
   await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 1/3');
 });
+
+test('Medium explains equivalent answers on the chalkboard and keeps strict scoring', async ({ page }) => {
+  await page.goto(core + '?mode=FRAC&level=MEDIUM');
+  await page.evaluate(() => {
+    const original = Math.random;
+    const values = [4.5 / 11, 8.5 / 11, 0, 0];
+    Math.random = () => values.shift() ?? original();
+    const q = generateMediumAddDiffQuestion(); // 1/6 + 1/10 = 8/30 = 4/15
+    Math.random = original;
+    window.generateQuestion = () => q;
+    document.querySelector('#startBtn').dataset.unreduced = q.options.indexOf('8/30');
+  });
+  const start = page.locator('#startBtn');
+  await start.click();
+  await expect(page.locator('#questionText')).toContainText(/simplest form/i);
+  const index = Number(await start.getAttribute('data-unreduced'));
+  expect(index).toBeGreaterThanOrEqual(0);
+  await page.locator('#choices button').nth(index).click();
+  await expect(page.locator('#solModalContent')).toContainText(/equivalent/i);
+  await expect(page.locator('#solModalContent')).toContainText(/both .* by 2/i);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('currentGame')).players[0]))
+    .toMatchObject({ score: 0, points: 0, questionsDone: 1 });
+  await page.locator('#solModalNextBtn').click();
+  await expect(page.locator('#solutionModal')).toBeHidden();
+});

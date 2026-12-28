@@ -320,7 +320,7 @@ function createQuizView(
   function showCorrect(outcome, multiplier) {
     const { speedBonus, streakBonus, totalGain } = outcome;
     feedbackEl.textContent =
-      `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(2).replace(/0$/, '')})`;
+      `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak) × ${multiplier.toFixed(2).replace(/0$/, '')}`;
     feedbackEl.style.color = "#16a34a";
 
     gameDiv.classList.remove('correct-flash');
@@ -363,7 +363,7 @@ function createQuizView(
     if (openBoard) {
       feedbackEl.innerHTML = '';
       feedbackEl.classList.add('hidden');
-      openBoard(q, onNext);
+      openBoard(q, onNext, forgotSimplify ? chosen : null);
     } else {
       const nextBtn = document.createElement('button');
       nextBtn.textContent = 'Next →';

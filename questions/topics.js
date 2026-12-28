@@ -6,9 +6,9 @@ function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSo
   }
 
   function formatDecimalShiftVisual(decimal, percentage) {
-    const start = decimal.toFixed(1);
-    const oneMove = (decimal * 10).toFixed(1);
-    const twoMoves = (decimal * 100).toFixed(1);
+    const start = String(decimal);
+    const oneMove = (percentage / 10).toFixed(1);
+    const twoMoves = percentage.toFixed(1);
     return `<div class="decimal-shift-visual" role="img" aria-label="${start} becomes ${oneMove}, then ${twoMoves}, as the decimal point moves right twice">
           <span class="decimal-shift-value">${start}</span>
           <span class="decimal-shift-arrow" aria-hidden="true"><span>→</span><small>1 place right</small></span>
@@ -41,7 +41,7 @@ function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSo
       questionText: `${formatDecimalHundredths(a)} ${operator} ${formatDecimalHundredths(b)} = ?`,
       solution: formatTopicSolution([
         `First, line up the decimal points. That keeps the tenths with tenths and hundredths with hundredths.`,
-        `Since both numbers have two decimal places, we can think of them as ${a} hundredths ${isAddition ? 'plus' : 'minus'} ${b} hundredths.`,
+        `Write both numbers to two decimal places, adding a trailing zero if needed. ${(a / 100).toFixed(2)} is ${a} hundredths and ${(b / 100).toFixed(2)} is ${b} hundredths.`,
         isAddition
           ? `Now add from right to left. If a column makes 10 or more, trade 10 hundredths for 1 tenth, or 10 tenths for 1 whole.`
           : `Now subtract from right to left. If a digit is too small, trade 1 tenth for 10 hundredths, or 1 whole for 10 tenths.`,

@@ -84,12 +84,14 @@ function createSolutionView({ document, workingPadInputEl, escapeHtml, simplifyF
           </div>`;
   }
 
-  function showChalkboardModal(q, onNext) {
+  function showChalkboardModal(q, onNext, reduction) {
     // The modal follows the main script in the page, so resolve it when opened.
     const modal   = document.getElementById('solutionModal');
     const content = document.getElementById('solModalContent');
     const nextBtn = document.getElementById('solModalNextBtn');
     const sd = q.solutionData;
+    // A previous solution may have been scrolled down to the Next button.
+    document.querySelector('.sol-modal-board').scrollTop = 0;
 
     // Advanced engine provides `solutionSteps` (array of strings). Render those first when present.
     if (Array.isArray(q.solutionSteps) && q.solutionSteps.length) {
@@ -328,6 +330,12 @@ function createSolutionView({ document, workingPadInputEl, escapeHtml, simplifyF
               ${needSimplify?'':'<span style="color:#4ade80;font-size:20px">✓</span>'}
             </div>
           </div>`;
+
+    if (reduction) {
+      const factor = gcd(...String(reduction).split('/').map(Number));
+      html = `<p class="sol-modal-step-math">Your answer ${escapeHtml(reduction)} is equivalent to ${sN}/${sD}.
+        For simplest form, divide both the numerator and denominator by ${factor}.</p>` + html;
+    }
 
     if (needSimplify) {
       html += `

@@ -19,7 +19,9 @@ const QuizSession = (() => {
     // Round speed before multiplying, then round the combined gain just once.
     const speedBonus = Math.max(0, Math.round(50 - seconds * 5));
     const streakBonus = progress.correctStreak >= 2 ? progress.correctStreak * 10 : 0;
-    const totalGain = Math.round((100 + speedBonus + streakBonus) * multiplier);
+    // Use integer percentages so 110 × 115% rounds from exactly 126.5.
+    const percent = Math.round(multiplier * 100);
+    const totalGain = Math.round((100 + speedBonus + streakBonus) * percent / 100);
     progress.points = player.points + totalGain;
     return { isCorrect: true, progress, speedBonus, streakBonus, totalGain };
   }
@@ -77,9 +79,16 @@ const QuizSession = (() => {
     return config ? config.totalQuestionsPerPlayer : fallback;
   }
 
+  // Disambiguate names before ranking, while each player's seat is known.
+  function labelRoster(roster) {
+    return roster.map((p, seat) => roster.some(other => other !== p && other.name === p.name)
+      ? { ...p, name: `${p.name} (Player ${seat + 1})` }
+      : p);
+  }
+
   function createPlayers(roster, config, fallback) {
-    return roster.map(p => ({
-      name: p.name,
+    return labelRoster(roster).map((p, seat) => ({
+      id: p.id ?? `seat-${seat + 1}`, name: p.name,
       score: 0, questionsDone: 0, totalTime: 0, points: 0, correctStreak: 0,
       targetQuestions: blockSize(config, fallback),
       maxQuestions: matchSize(config, fallback)
@@ -87,7 +96,7 @@ const QuizSession = (() => {
   }
 
   function restorePlayers(saved, config, fallback) {
-    return saved.map(p => ({
+    return labelRoster(saved).map(p => ({
       ...p,
       targetQuestions: p.targetQuestions ?? blockSize(config, fallback),
       maxQuestions: p.maxQuestions ?? matchSize(config, fallback)
@@ -149,7 +158,7 @@ const QuizSession = (() => {
   return {
     scoreMultiplier, scoreAnswer, rankPlayers, rankTotals,
     targetQuestions, turnComplete, nextPlayerIndex, everyoneDone,
-    isHardFraction, roundConfig, blockSize, matchSize, createPlayers, restorePlayers,
+    isHardFraction, roundConfig, blockSize, matchSize, labelRoster, createPlayers, restorePlayers,
     roundInfo, scoreboardRound, turnSummary, advanceTurn
   };
 })();

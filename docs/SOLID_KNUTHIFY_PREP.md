@@ -6,6 +6,16 @@ Prepare a behavior-preserving refactor of the browser quiz so its responsibiliti
 
 ## Implementation status
 
+**Phase 8** corrects mathematical explanations and competitive scoring. Medium unlike-denominator questions now request simplest form. An equivalent unreduced choice earns no match points and the chalkboard explains the reduction. A Medium fallback in a Hard match earns the Medium multiplier. Percentage diagrams preserve hundredths, integer choices include plausible negative alternatives, and multiplier rounding uses integer percentages.
+
+Each player in a new match receives the same topic counts, shuffled separately per turn. Decimals, percentages and ratios get five questions each. Algebra and integer questions split 8/7, with the extra family chosen once per match. Seven-question Mixed covers all six families and repeats the same family for everyone. The match ID, roster position and number answered reconstruct the next topic on resume. Operands are still random. An older save cannot reconstruct topics already answered before this change.
+
+Keep IDs in [quiz_config.js](../quiz_config.js) attached to learners when changing their names or order. History counts each recorded match ID once and keeps name-only legacy results. Previously combined namesakes cannot be reliably separated retroactively. Invalid progress is skipped before the live roster changes.
+
+Run `npm run test:core` for both the integration tests and [math regressions](../tests/phase8-math.cjs). Seven of the 16 seeded streams changed against [the Phase 8 baseline](https://github.com/Norazi-LCB/math-quiz/commit/bf74a2e661dcaf12525adab79f8b6af2a3df632e). These include decimal and percentage explanations, fraction prompts and solutions, and the new random draws for integer distractors. The preview streams exercise generation outside a match. Separate match tests check topic quotas and resume.
+
+### Post-refactor baseline
+
 **Phases 6 and 7** moved configuration into [quiz_config.js](../quiz_config.js) and browser orchestration into [quiz_browser.js](../quiz_browser.js). The controller uses shared audio and shuffle functions, binds controls and manages question timing. The [final audit](SOLID_KNUTHIFY_AUDIT.md) records the design findings, regression results and the subsequent browser verification pass.
 
 ### Earlier phases

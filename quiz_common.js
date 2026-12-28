@@ -195,37 +195,36 @@
     return { correct, options };
   };
 
+  function simplificationStep(step, n, d) {
+    const factor = gcd(n, d);
+    if (factor === 1) return '';
+    return `<div class="step"><span class="step-num">${step}</span>Divide the numerator and denominator by ${factor}. ` +
+      `${QuizCommon.fmtFracHTML(n,d)} = ${QuizCommon.fmtFracHTML(n / factor,d / factor)}</div>`;
+  }
+
   QuizCommon.buildDiffDenomSolution = function(n1, d1, n2, d2, lcd, resN, op){
     const f1 = lcd / d1, f2 = lcd / d2;
     const conv1 = n1 * f1, conv2 = n2 * f2;
-    const [sN, sD] = QuizCommon.simplifyFrac(resN, lcd);
     const sym  = op === 'add' ? '+' : '−';
     const word = op === 'add' ? 'Add' : 'Subtract';
-    const needSimplify = sN !== resN || sD !== lcd;
     return (
       `<div class="solution-box"><div class="solution-steps">` +
       `<div class="step"><span class="step-num">1</span>Find LCD of ${d1} and ${d2}: <strong>LCD\u00A0=\u00A0${lcd}</strong></div>` +
       `<div class="step"><span class="step-num">2</span>Convert:\u00A0${QuizCommon.fmtFracHTML(n1,d1)}\u00A0×\u00A0<sup>${f1}</sup>⁄<sub>${f1}</sub>\u00A0=\u00A0${QuizCommon.fmtFracHTML(conv1,lcd)}\u00A0\u00A0|\u00A0\u00A0${QuizCommon.fmtFracHTML(n2,d2)}\u00A0×\u00A0<sup>${f2}</sup>⁄<sub>${f2}</sub>\u00A0=\u00A0${QuizCommon.fmtFracHTML(conv2,lcd)}</div>` +
       `<div class="step"><span class="step-num">3</span>${word}:\u00A0${QuizCommon.fmtFracHTML(conv1,lcd)}\u00A0${sym}\u00A0${QuizCommon.fmtFracHTML(conv2,lcd)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(resN,lcd)}</div>` +
-      (needSimplify
-        ? `<div class="step"><span class="step-num">4</span>Simplify:\u00A0${QuizCommon.fmtFracHTML(resN,lcd)}\u00A0÷\u00A0${QuizCommon.gcd(resN,lcd)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(sN,sD)}</div>`
-        : '') +
+      simplificationStep(4, resN, lcd) +
       `</div></div>`
     );
   };
 
   QuizCommon.buildSameDenomSolution = function(n1, n2, d, op){
     const resN = op === 'add' ? n1 + n2 : n1 - n2;
-    const [sN, sD] = QuizCommon.simplifyFrac(resN, d);
     const sym  = op === 'add' ? '+' : '−';
     const word = op === 'add' ? 'add' : 'subtract';
-    const needSimplify = sN !== resN || sD !== d;
     return (
       `<div class="solution-box"><div class="solution-steps">` +
       `<div class="step"><span class="step-num">1</span>Same denominator — ${word} numerators:\u00A0${QuizCommon.fmtFracHTML(n1,d)}\u00A0${sym}\u00A0${QuizCommon.fmtFracHTML(n2,d)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(resN,d)}</div>` +
-      (needSimplify
-        ? `<div class="step"><span class="step-num">2</span>Simplify:\u00A0${QuizCommon.fmtFracHTML(resN,d)}\u00A0÷\u00A0${QuizCommon.gcd(resN,d)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(sN,sD)}</div>`
-        : '') +
+      simplificationStep(2, resN, d) +
       `</div></div>`
     );
   };
@@ -257,10 +256,10 @@
   };
 
   // Utility: shuffle
-  QuizCommon.shuffle = function(array){
+  QuizCommon.shuffle = function(array, random = Math.random){
     // Each draw fixes one position and leaves the prefix available for later draws.
     for (let i = array.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       [array[i], array[j]] = [array[j], array[i]];
     }
     return array;
