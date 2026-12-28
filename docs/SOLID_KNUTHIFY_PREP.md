@@ -4,9 +4,15 @@
 
 Prepare a behavior-preserving refactor of the browser quiz so its responsibilities are easier to understand, test, and change. Apply SOLID as practical separation and dependency boundaries for this small browser app. Choose how to “Knuthify” each piece of code using the guidance below.
 
-This branch contains preparation only. Do not send code to Astra as an instruction to rewrite everything in one pass. Use the staged brief below when that work starts.
+## Implementation status
 
-## Snapshot
+The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 added regression tests first, then moved question routing and generation into [questions/](../questions/). The core page loads classic scripts in dependency order and keeps browser-facing functions available. The existing Hard engine remains separate. Session rules, storage and views are still in the core.
+
+Run `npm run test:core` for the Node regression suite and `npm run test:fractions` for the Hard validator. Run `npm run test:e2e` with Playwright and its browsers installed. The core suite uses a minimal DOM simulation and cannot verify browser interaction.
+
+The seeded checks in [core-regression.cjs](../tests/core-regression.cjs) capture 64 questions for each of 16 routes from the original implementation. If a digest changes, compare the actual question streams against the [baseline](https://github.com/Norazi-LCB/math-quiz/commit/47798676e17bf1faadfe5a5f908688f3a5e389b6) before changing expectations. The round rollover save order and distinct Hard fallback paths are recorded as existing behavior. Review any fixes separately.
+
+## Original snapshot
 
 - Repository: `Norazi-LCB/math-quiz`
 - Base branch: `master`
@@ -73,7 +79,7 @@ Use short comments close to the relevant code. Keep prose and longer rationale i
 
 > Refactor `Norazi-LCB/math-quiz` following `docs/SOLID_KNUTHIFY_PREP.md`. Start with a review and a proposed module map. Then work in small, reviewable phases, preserving existing browser behavior, persisted game-state compatibility, routes, DOM selectors, and test-visible globals. Apply SOLID through small modules and narrow dependencies. Choose where to “Knuthify” based on the code. Explain subtle math and state invariants beside the implementation, leave routine code concise, and report measured performance issues separately without optimizing during extraction. Do not change quiz rules, question content, UI design, dependencies, or build workflow as part of this refactor. Keep `old_core.html` untouched unless its active use is demonstrated. Before each phase, list the files and behavior at risk; after each phase, summarize the diff and any compatibility facade that remains. Use existing tests as regression checks when verification is authorized; do not mask failures by weakening or removing assertions.
 
-## Out of scope for the prep branch
+## Original preparation scope exclusions
 
 - Rewriting or deleting historical files.
 - Changing question difficulty, scoring, timing, copy, layout, or stored-data formats.
