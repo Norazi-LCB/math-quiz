@@ -5,44 +5,34 @@
   QuizCommon.HISTORY_KEY = 'multQuizCompetitiveHistoryV1';
   QuizCommon.STATE_KEY = 'currentGame';
 
-  // Audio helpers
-  let _audioCtx = null;
-  function ensureAudioContext(){
-    if (!_audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) _audioCtx = new AC();
+  // Web Audio may be unavailable until the first interaction. Both tones
+  // share one context, created only when the browser provides a constructor.
+  let audioContext = null;
+  QuizCommon.ensureAudioContext = function() {
+    if (!audioContext) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (Audio) audioContext = new Audio();
     }
+    return audioContext;
+  };
+
+  function playTone(frequency, type, peak, duration) {
+    const context = QuizCommon.ensureAudioContext();
+    if (!context) return;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.frequency.value = frequency;
+    osc.type = type;
+    gain.gain.setValueAtTime(0, context.currentTime);
+    gain.gain.linearRampToValueAtTime(peak, context.currentTime + 0.01);
+    gain.gain.linearRampToValueAtTime(0, context.currentTime + duration);
+    osc.connect(gain).connect(context.destination);
+    osc.start();
+    osc.stop(context.currentTime + duration + 0.02);
   }
-  QuizCommon.playBeepCorrect = function(){
-    ensureAudioContext();
-    if (!_audioCtx) return;
-    const duration = 0.18;
-    const osc = _audioCtx.createOscillator();
-    const gain = _audioCtx.createGain();
-    osc.frequency.value = 880;
-    osc.type = 'sine';
-    gain.gain.setValueAtTime(0.0, _audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.4, _audioCtx.currentTime + 0.01);
-    gain.gain.linearRampToValueAtTime(0.0, _audioCtx.currentTime + duration);
-    osc.connect(gain).connect(_audioCtx.destination);
-    osc.start();
-    osc.stop(_audioCtx.currentTime + duration + 0.02);
-  };
-  QuizCommon.playBeepWrong = function(){
-    ensureAudioContext();
-    if (!_audioCtx) return;
-    const duration = 0.25;
-    const osc = _audioCtx.createOscillator();
-    const gain = _audioCtx.createGain();
-    osc.frequency.value = 220;
-    osc.type = 'square';
-    gain.gain.setValueAtTime(0.0, _audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.5, _audioCtx.currentTime + 0.01);
-    gain.gain.linearRampToValueAtTime(0.0, _audioCtx.currentTime + duration);
-    osc.connect(gain).connect(_audioCtx.destination);
-    osc.start();
-    osc.stop(_audioCtx.currentTime + duration + 0.02);
-  };
+
+  QuizCommon.playBeepCorrect = () => playTone(880, 'sine', 0.4, 0.18);
+  QuizCommon.playBeepWrong = () => playTone(220, 'square', 0.5, 0.25);
 
   // HTML utils
   QuizCommon.escapeHtml = function(value){
@@ -259,7 +249,12 @@
 
   // Utility: shuffle
   QuizCommon.shuffle = function(array){
-    for(let i=array.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[array[i],array[j]]=[array[j],array[i]];}return array;
+    // Each draw fixes one position and leaves the prefix available for later draws.
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
   };
 
   window.QuizCommon = QuizCommon;

@@ -88,8 +88,6 @@ const workingPadClearEl = document.getElementById('workingPadClear');
 let players = [];
 let qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
 let currentPlayerIndex = 0;
-let questionStartTime = null;
-let timerInterval = null;
 let matchId = null; // simple random id per session
 
 let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
@@ -123,53 +121,11 @@ if (workingPadClearEl) {
   workingPadClearEl.addEventListener('click', () => clearWorkingPad());
 }
 
-// ==== Audio for competition vibes ====
-let audioCtx = null;
-function ensureAudioContext() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-}
-function playBeepCorrect() {
-  ensureAudioContext();
-  if (!audioCtx) return;
-  const duration = 0.18;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.frequency.value = 880;
-  osc.type = 'sine';
-  gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
-  gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.01);
-  gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration + 0.02);
-}
-function playBeepWrong() {
-  ensureAudioContext();
-  if (!audioCtx) return;
-  const duration = 0.25;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.frequency.value = 220;
-  osc.type = 'square';
-  gain.gain.setValueAtTime(0.0, audioCtx.currentTime);
-  gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.01);
-  gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + duration);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration + 0.02);
-}
-
-// ==== Utils ====
-function shuffle(array) {
-  for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [array[i], array[j]] = [array[j], array[i]];
-  }
-  return array;
-}
+// Existing browser callers use these names directly.
+function ensureAudioContext() { QuizCommon.ensureAudioContext(); }
+function playBeepCorrect() { QuizCommon.playBeepCorrect(); }
+function playBeepWrong() { QuizCommon.playBeepWrong(); }
+function shuffle(array) { return QuizCommon.shuffle(array); }
 
 function initPlayersFromConfig() {
   players = QuizSession.createPlayers(GAME_CONFIG.players || [], getRoundRobinConfig(), qPerPlayer);
@@ -292,26 +248,42 @@ function getNextPlayerIndex(startAt) {
   return QuizSession.nextPlayerIndex(players, startAt, qPerPlayer);
 }
 
-function startTimer() {
-  quizView.showTime(GAME_CONFIG.showLiveTimer ? 0 : null);
-  questionStartTime = performance.now();
-  if (timerInterval) clearInterval(timerInterval);
-  if (GAME_CONFIG.showLiveTimer) {
-    timerInterval = setInterval(() => {
-      const elapsed = (performance.now() - questionStartTime) / 1000;
-      quizView.showTime(elapsed);
-    }, 100);
+function createQuestionTimer({ now, schedule, cancel, display }) {
+  let started = null;
+  let ticker = null;
+
+  // Scoring uses elapsed seconds even when the live display is hidden.
+  // A throttled browser can skip ticks, so never count them as elapsed time.
+  const elapsed = () => (now() - started) / 1000;
+
+  function start(visible) {
+    display(visible ? 0 : null);
+    started = now();
+    if (ticker) cancel(ticker);
+    ticker = visible ? schedule(() => display(elapsed()), 100) : null;
   }
+
+  function stop() {
+    if (!started) return 0;
+    const seconds = elapsed();
+    cancel(ticker);
+    ticker = null;
+    started = null;
+    return seconds;
+  }
+
+  return { start, stop };
 }
 
-function stopTimer() {
-  if (!questionStartTime) return 0;
-  const elapsed = (performance.now() - questionStartTime) / 1000;
-  clearInterval(timerInterval);
-  timerInterval = null;
-  questionStartTime = null;
-  return elapsed;
-}
+const questionTimer = createQuestionTimer({
+  now: () => performance.now(),
+  schedule: (fn, ms) => setInterval(fn, ms),
+  cancel: id => clearInterval(id),
+  display: quizView.showTime
+});
+
+function startTimer() { questionTimer.start(GAME_CONFIG.showLiveTimer); }
+function stopTimer() { return questionTimer.stop(); }
 
 function makeNumericMcqOptions(correct, distractors, step = 1) {
   return numericTools.makeNumericMcqOptions(correct, distractors, step);
