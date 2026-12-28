@@ -19,10 +19,12 @@ function element() {
   const clicks = [];
   const children = [];
   let html = '';
+  const attributes = new Map();
   return {
     style: {}, value: '', parentNode: { appendChild() {} },
     classList: {
-      add: name => classes.add(name), remove: name => classes.delete(name),
+      add: (...names) => names.forEach(name => classes.add(name)),
+      remove: (...names) => names.forEach(name => classes.delete(name)),
       contains: name => classes.has(name),
       toggle: (name, on) => on ? classes.add(name) : classes.delete(name)
     },
@@ -32,7 +34,9 @@ function element() {
     get innerHTML() { return html; },
     set innerHTML(value) { children.length = 0; html = value; },
     querySelectorAll: selector => selector === 'button' ? children : [],
-    setAttribute() {}, focus() {}
+    setAttribute(name, value) { attributes.set(name, value); },
+    getAttribute(name) { return attributes.get(name); },
+    focus() { this.focused = true; }
   };
 }
 
@@ -61,6 +65,7 @@ function quiz(mode, level = 'EASY', saved, initial = {}) {
       setItem: (k, v) => storage.set(k, String(v)), getItem: k => storage.get(k) ?? null,
       removeItem: k => storage.delete(k)
     },
+    requestAnimationFrame: fn => fn(),
     performance: { now: () => 100 }, setInterval: () => 1, clearInterval() {},
     setTimeout(fn, delay) { delays.push(delay); pending.push(fn); }
   });
@@ -528,4 +533,154 @@ test('clearing history requires confirmation and refreshes both views without er
   assert.match(get('historyList').innerHTML, /No data yet/);
   assert.match(get('#matchHistoryTable tbody').innerHTML, /No matches recorded/);
   assert.match(get('#playerStatsTable tbody').innerHTML, /No data available/);
+});
+
+// Capture the exact generated markup, including whitespace, without storing
+// thousands of lines of SVG and HTML. Clock and locale are fixed by the tests.
+function markupHash(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+test('quiz draws a fraction hint, disables answers, and restores controls after manual Next', () => {
+  const { page, get, delays } = quiz('FRAC', 'EASY');
+  const q = {
+    type: 'mcq', questionText: 'Simplify 2/4:', correct: '1/2', options: ['1/2', '2/4'],
+    visual: { kind: 'pie', numerator: 2, denominator: 4 }, meta: { subtype: 'simplify' }
+  };
+  page.generateQuestion = () => q;
+  get('startBtn').click();
+  assert.equal(get('questionText').innerHTML, 'Simplify ' + page.fmtFracHTML(2, 4) + ':');
+  assert.equal(get('fractionHint').innerHTML, page.renderFractionPie(2, 4, false));
+  assert.equal(get('choices').children[0].innerHTML, page.fmtFracHTML(1, 2));
+  get('choices').children[1].onclick();
+  assert.ok(get('choices').children.every(b => b.disabled));
+  assert.equal(get('feedback').style.color, '#dc2626');
+  assert.match(get('feedback').innerHTML, /need to simplify/);
+  assert.ok(get('game').classList.contains('wrong-shake'));
+  assert.deepEqual(delays, []);
+  const next = get('feedback').children[0];
+  assert.equal(next.className, 'next-btn');
+  assert.equal(next.textContent, 'Next →');
+  page.generateQuestion = () => ({ ...q, visual: undefined });
+  next.onclick();
+  assert.equal(get('fractionHint').innerHTML, '');
+  assert.equal(get('answerInput').disabled, false);
+  assert.equal(get('game').classList.contains('wrong-shake'), false);
+  get('choices').children[0].onclick();
+  assert.equal(get('feedback').textContent, '✅ Correct! +150 pts (100 base + 50 speed + 0 streak x 1.0)');
+  assert.equal(get('feedback').style.color, '#16a34a');
+  assert.ok(get('game').classList.contains('correct-flash'));
+});
+
+test('comparison and inline topic feedback keep their distinct solution formats', () => {
+  const { page, get } = quiz('FRAC', 'EASY');
+  page.generateQuestion = () => ({
+    type: 'mcq', questionText: 'Compare', options: ['1/3', '2/3'], correct: '2/3',
+    meta: { subtype: 'compare' },
+    visual: { kind: 'comparePies', left: { numerator: 1, denominator: 3 }, right: { numerator: 2, denominator: 3 } }
+  });
+  get('startBtn').click();
+  assert.equal(get('fractionHint').innerHTML, page.renderComparePies(1, 3, 2, 3));
+  get('choices').children[0].onclick();
+  assert.equal(get('feedback').innerHTML, '❌ Incorrect. Correct answer: <span style="font-size:1.1em">' + page.fmtFracHTML(2, 3) + '</span><br>');
+  const topics = quiz('TOPIC_MIXED');
+  topics.page.handleAnswer(player('Test'), 2, 3, 1, { solution: '<div>Steps</div>' });
+  assert.equal(topics.get('feedback').innerHTML, '❌ Incorrect. Correct answer: <strong>3</strong><div>Steps</div>');
+  assert.equal(topics.get('feedback').children[0].textContent, 'Next →');
+});
+
+test('Hard pad toggles focus, escapes typed work on the chalkboard, then clears on Next and ready', () => {
+  const { page, get, delays } = quiz('FRAC', 'HARD');
+  page.generateQuestion = () => ({
+    type: 'mcq', questionText: 'Problem', options: ['A', 'B'], correct: 'A',
+    solutionSteps: ['<strong>One</strong>', 'Two'], solutionData: { type: 'compare' }
+  });
+  get('startBtn').click();
+  const toggle = get('workingPadToggle');
+  const input = get('workingPadInput');
+  assert.equal(get('.working-pad').classList.contains('hidden'), false);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(toggle.textContent, '⌨ Hide working pad');
+  assert.equal(input.focused, true);
+  input.value = 'erase';
+  get('workingPadClear').click();
+  assert.equal(input.value, '');
+  input.value = '  2 < 3 & 4 > 1  ';
+  get('choices').children[1].onclick();
+  assert.equal(get('feedback').classList.contains('hidden'), true);
+  assert.equal(get('feedback').innerHTML, '');
+  assert.equal(get('solutionModal').classList.contains('hidden'), false);
+  assert.match(get('solModalContent').innerHTML, /<strong>One<\/strong>.*Two.*Your working.*2 &lt; 3 &amp; 4 &gt; 1/s);
+  assert.deepEqual(delays, []);
+  get('solModalNextBtn').onclick();
+  assert.equal(get('solutionModal').classList.contains('hidden'), true);
+  assert.equal(input.value, '');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  input.value = 'secret';
+  page.showPlayerReady();
+  assert.equal(input.value, '');
+  assert.ok(get('.working-pad').classList.contains('hidden'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(toggle.textContent, '⌨ Show working pad');
+});
+
+const boards = [
+  ['steps', { questionText: 'Problem', solutionSteps: ['One', 'Two'] }, '4a26955852daee1cdc048e169c6e7212fea587660433376d639abe0a1900f44e'],
+  ['mixed', { solutionData: { type: 'mixedToImproper', whole: 2, num: 1, den: 3, newNum: 7 } }, '21cc0232b486fa3a60e47c694506c251039cdbebf9eba0ea6678439f0d8dbcb3'],
+  ['compare', { solutionData: { type: 'compare', n1: 1, d1: 2, n2: 2, d2: 3 } }, '9aa8ad10a168f4bdc0a4170d231f7edc83ab54fc922d3f8783af2956766c2163'],
+  ['add', { solutionData: { n1: 1, d1: 4, n2: 1, d2: 6, lcd: 12, resN: 5, op: 'add' } }, 'ba1efdb9d057f2b5df8326881547e187e79696c81eb70ccfddf6e06a46f0c7eb'],
+  ['reduce', { solutionData: { n1: 5, d1: 6, n2: 1, d2: 10, lcd: 30, resN: 22, op: 'sub' } }, '1b78a7baa81f14387ee8f704557cc9177c9a6f0774175ed053cb7d92a743bf45']
+];
+for (const [name, q, digest] of boards) {
+  test('chalkboard exact markup and continuation for ' + name, () => {
+    const { page, get, run } = quiz('FRAC', 'MEDIUM');
+    run('Date.now = () => 42');
+    get('workingPadInput').value = '  <work>  ';
+    let count = 0;
+    page.showChalkboardModal(q, () => {
+      assert.ok(get('solutionModal').classList.contains('hidden'));
+      count++;
+    });
+    const html = get('solModalContent').innerHTML;
+    assert.equal(markupHash(html), digest);
+    get('solModalNextBtn').onclick();
+    assert.equal(count, 1);
+  });
+}
+
+test('ready, summary, scoreboard and results preserve the exact ranked markup', () => {
+  const saved = legacyGame();
+  Object.assign(saved.players[3], { points: 130, questionsDone: 3, score: 1, totalTime: 2.5 });
+  const { page, get } = quiz('FRAC', 'HARD', saved);
+  get('startBtn').click();
+  assert.equal(get('gameTitle').textContent, "D's Turn (Round 2/3)");
+  get('proceedBtn').click();
+  assert.equal(get('currentTurnDisplay').textContent, "Next: A's Turn (Round 1)");
+  page.renderScoreboard();
+  const top = get('scoreboard').children[0];
+  assert.equal(top.children[0].innerHTML, '<span>D</span> <span class="sb-rank-badge">#1</span>');
+  assert.equal(top.children[2].textContent, 'Round 2/3, Q1/3 • Answered: 3/9, Correct: 1 • Avg time: 0.83s');
+  page.endGame();
+  assert.equal(get('winnerBanner').innerHTML, '👑 <span>D</span> is the champion! (130 pts)');
+  assert.equal(markupHash(get('finishSummary').innerHTML + get('resultsTable').innerHTML), '5bf47173d9e646fa5190a15929a6249534bf6ddb24f4819f342e719d827217d3');
+});
+
+test('admin tables, match details and leaderboard preserve exact rendered rows', () => {
+  const { page, run, storage, get } = quiz('MULT');
+  run("Date.prototype.toLocaleString = () => 'fixed date'");
+  const players = [
+    { name: 'A', score: 2, points: 123, questionsDone: 3, totalTime: 4.7 },
+    { name: 'B', score: 0, points: 0, questionsDone: 0, totalTime: 0 }
+  ];
+  storage.set(historyKey, JSON.stringify([{ timestamp: '2022-10-10', players }]));
+  page.renderAdminDashboard();
+  page.showMatchDetails(JSON.stringify(players));
+  assert.equal(get('matchDetailsModal').classList.contains('hidden'), false);
+  get('showLeaderboardBtn').click();
+  assert.equal(get('leaderboard').classList.contains('hidden'), false);
+  const rows = ['#matchHistoryTable tbody', '#playerStatsTable tbody', 'historyList']
+    .flatMap(id => get(id).children.map(e => e.innerHTML));
+  assert.equal(rows.length, 5);
+  assert.equal(markupHash(rows.join('') + get('matchDetailsContent').innerHTML), 'acd12ce99e708f41619084480173b3d08c21b669cf346019a98767fc42de5782');
 });
