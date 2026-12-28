@@ -16,7 +16,7 @@ const scripts = Array.from(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/
 // Model the operations that these tests inspect. Playwright covers full DOM behavior.
 function element() {
   const classes = new Set(['hidden']);
-  const clicks = [];
+  const listeners = new Map();
   const children = [];
   let html = '';
   const attributes = new Map();
@@ -28,8 +28,18 @@ function element() {
       contains: name => classes.has(name),
       toggle: (name, on) => on ? classes.add(name) : classes.delete(name)
     },
-    addEventListener(type, fn) { if (type === 'click') clicks.push(fn); },
-    click() { clicks.forEach(fn => fn()); },
+    addEventListener(type, fn, capture = false) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push({ fn, capture });
+    },
+    dispatch(type, event = {}) {
+      const handlers = listeners.get(type) || [];
+      for (const phase of [true, false]) {
+        for (const { fn, capture } of handlers) if (capture === phase) fn(event);
+      }
+    },
+    listenerPhases(type) { return (listeners.get(type) || []).map(h => h.capture); },
+    click() { this.dispatch('click'); },
     children, appendChild(child) { children.push(child); },
     get innerHTML() { return html; },
     set innerHTML(value) { children.length = 0; html = value; },
@@ -47,11 +57,12 @@ function quiz(mode, level = 'EASY', saved, initial = {}) {
     return elements.get(id);
   }
   const buttons = {};
-  for (const [, key, value] of html.matchAll(/data-(mode|level)="([^"]+)"/g)) {
+  for (const [, key, value] of html.matchAll(/data-(mode|level|tab)="([^"]+)"/g)) {
     const button = get(key + ':' + value);
     button.dataset = { [key]: value };
     (buttons['.' + key + '-btn'] ??= []).push(button);
   }
+  buttons['.tab-content'] = buttons['.tab-btn'].map(b => get(b.dataset.tab));
   const storage = new Map(Object.entries(initial));
   if (saved) storage.set('currentGame', JSON.stringify(saved));
   const delays = [];
@@ -683,4 +694,98 @@ test('admin tables, match details and leaderboard preserve exact rendered rows',
     .flatMap(id => get(id).children.map(e => e.innerHTML));
   assert.equal(rows.length, 5);
   assert.equal(markupHash(rows.join('') + get('matchDetailsContent').innerHTML), 'acd12ce99e708f41619084480173b3d08c21b669cf346019a98767fc42de5782');
+});
+
+test('a restarted question replaces its ticker and scores from the new start', () => {
+  const { page, get } = quiz('MULT');
+  const ticks = new Map();
+  let now = 100, id = 0;
+  page.performance.now = () => now;
+  page.setInterval = (fn, ms) => {
+    assert.equal(ms, 100);
+    ticks.set(++id, fn);
+    return id;
+  };
+  page.clearInterval = key => ticks.delete(key);
+  page.startTimer();
+  now += 1200;
+  ticks.get(1)();
+  assert.equal(get('timerDisplay').textContent, '1.2');
+  page.startTimer();
+  assert.deepEqual([...ticks.keys()], [2]);
+  assert.equal(get('timerDisplay').textContent, '0.0');
+  now += 375;
+  assert.equal(page.stopTimer(), 0.375);
+  assert.equal(page.stopTimer(), 0);
+  assert.equal(ticks.size, 0);
+});
+
+test('a hidden timer measures elapsed seconds without installing a ticker', () => {
+  const { page, get, run } = quiz('MULT');
+  run('GAME_CONFIG.showLiveTimer = false');
+  page.setInterval = () => assert.fail('hidden timer started a ticker');
+  page.startTimer();
+  page.performance.now = () => 3100;
+  assert.equal(get('timerDisplay').textContent, '–');
+  assert.equal(page.stopTimer(), 3);
+});
+
+test('audio initializes lazily and reuses one context for both feedback tones', () => {
+  const { page } = quiz('MULT');
+  page.playBeepCorrect(); // Unavailable Web Audio must not break play.
+  let contexts = 0;
+  const tones = [], ramps = [];
+  page.webkitAudioContext = class {
+    constructor() { contexts++; this.currentTime = 0; }
+    createGain() {
+      return { connect() {}, gain: {
+        setValueAtTime: (v, t) => ramps.push([v, t]),
+        linearRampToValueAtTime: (v, t) => ramps.push([v, t])
+      } };
+    }
+    createOscillator() {
+      return { frequency: {}, connect: target => target, start() {},
+        stop(t) { tones.push([this.frequency.value, this.type, t.toFixed(2)]); } };
+    }
+  };
+  page.playBeepCorrect();
+  page.playBeepWrong();
+  assert.equal(contexts, 1);
+  assert.deepEqual(tones, [[880, 'sine', '0.20'], [220, 'square', '0.27']]);
+  assert.deepEqual(ramps, [[0, 0], [0.4, 0.01], [0, 0.18], [0, 0], [0.5, 0.01], [0, 0.25]]);
+});
+
+test('start captures preferences before normal dispatch and binds controls once', () => {
+  const { get } = quiz('FRAC', 'HARD');
+  assert.deepEqual(get('startBtn').listenerPhases('click'), [true, false]);
+  for (const id of ['proceedBtn', 'workingPadToggle', 'workingPadClear', 'adminBtn',
+    'showLeaderboardBtn', 'clearHistoryBtn', 'mode:FRAC', 'level:HARD']) {
+    assert.deepEqual(get(id).listenerPhases('click'), [false], id);
+  }
+});
+
+test('admin prompt, cancel, tab selection and Enter use live event handlers', () => {
+  const { get, page } = quiz('ADD');
+  get('adminBtn').click();
+  assert.equal(get('passwordModal').classList.contains('hidden'), false);
+  const input = get('adminPasswordInput');
+  assert.ok(input.focused);
+  let calls = 0;
+  page.checkPassword = () => calls++;
+  input.dispatch('keypress', {key: 'Escape'});
+  input.dispatch('keypress', {key: 'Enter'});
+  assert.equal(calls, 1);
+  get('cancelPasswordBtn').click();
+  assert.ok(get('passwordModal').classList.contains('hidden'));
+  for (const tab of ['tab-history', 'tab-stats']) get('tab:' + tab).click();
+  assert.ok(get('tab-stats').classList.contains('active'));
+  assert.equal(get('tab-history').classList.contains('active'), false);
+});
+
+test('shuffle mutates its input and resolves random draws after setup', () => {
+  const { page, run } = quiz('ADD');
+  run('Math.random = () => 0');
+  const list = [1, 2, 3, 4];
+  assert.equal(page.shuffle(list), list);
+  assert.deepEqual(list, [2, 3, 4, 1]);
 });
