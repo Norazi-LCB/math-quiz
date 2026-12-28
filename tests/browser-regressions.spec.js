@@ -102,3 +102,28 @@ test('iframe keyboard pad preserves typed working as text and clears it on Next'
   await expect(frame.locator('#solutionModal')).toBeHidden();
   await expect(input).toHaveValue('');
 });
+
+test('damaged saves are skipped and malformed history is preserved on completion', async ({ page }) => {
+  await page.goto(core);
+  await page.evaluate(() => localStorage.setItem('currentGame', '{}'));
+  await page.reload();
+  await expect(page.locator('#startBtn')).toHaveText('GO');
+  await page.evaluate(() => localStorage.setItem('multQuizCompetitiveHistoryV1', '{'));
+  await openSaved(page, hardSave(3, [9, 9, 9, 9], 9));
+  await page.locator('#proceedBtn').click();
+  await page.locator('#proceedBtn').click();
+  await expect(page.getByRole('alert')).toContainText('could not be saved');
+  await page.locator('#showLeaderboardBtn').click();
+  await expect(page.locator('#historyList')).toHaveText('No data yet.');
+  expect(await page.evaluate(() => localStorage.getItem('multQuizCompetitiveHistoryV1'))).toBe('{');
+});
+
+test('the legacy Advanced link carries Hard through the launcher without changing preferences', async ({ page }) => {
+  await page.goto('/advanced_fraction_quiz.html');
+  const quiz = page.frameLocator('#mainQuizFrame');
+  await expect(quiz.locator('[data-mode="FRAC"]')).toHaveClass(/active/);
+  await expect(quiz.locator('[data-level="HARD"]')).toHaveClass(/active/);
+  expect(await page.evaluate(() => localStorage.getItem('selectedMode'))).toBeNull();
+  await quiz.locator('#startBtn').click();
+  await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 1/3');
+});

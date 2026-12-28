@@ -855,7 +855,7 @@ test('session rules accept frozen players and return changes without browser glo
 });
 
 test('the launcher loads the core and its controls precede the classic browser entry point', () => {
-  assert.match(read('index.html'), /<iframe[^>]*id="mainQuizFrame"[^>]*src="multiplication_quiz_core.html"/);
+  assert.match(read('index.html'), /<iframe[^>]*id="mainQuizFrame"[^>]*data-src="multiplication_quiz_core.html"/);
   const entry = html.indexOf('<script src="quiz_browser.js"></script>');
   assert.ok(entry > 0);
   assert.equal(html.match(/src="quiz_browser.js"/g).length, 1);
