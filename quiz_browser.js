@@ -205,13 +205,12 @@ function generateFractionQuestion(level) {
       try {
         return window.AdvancedFractionEngine.generateQuestion();
       } catch (e) {
-        // A thrown error historically reaches Easy. A missing engine uses Medium.
         console.error('AdvancedFractionEngine failed, falling back:', e);
       }
     } else {
       console.warn('AdvancedFractionEngine not loaded; falling back to medium fraction generator.');
-      return generateMediumFractionQuestion();
     }
+    return generateMediumFractionQuestion();
   }
 
   if (level === "MEDIUM") return generateMediumFractionQuestion();
@@ -239,14 +238,14 @@ function createQuestionTimer({ now, schedule, cancel, display }) {
   function start(visible) {
     display(visible ? 0 : null);
     started = now();
-    if (ticker) cancel(ticker);
+    if (ticker !== null) cancel(ticker);
     ticker = visible ? schedule(() => display(elapsed()), 100) : null;
   }
 
   function stop() {
-    if (!started) return 0;
+    if (started === null) return 0;
     const seconds = elapsed();
-    cancel(ticker);
+    if (ticker !== null) cancel(ticker);
     ticker = null;
     started = null;
     return seconds;
@@ -501,8 +500,6 @@ function proceedFromSummary() {
     );
     if (targets) {
       players.forEach((p, i) => { p.targetQuestions = targets[i]; });
-      // Existing saves contain the new targets with the previous player's index.
-      saveGameState();
     }
 
     if (nextIndex === null) {
@@ -510,6 +507,9 @@ function proceedFromSummary() {
       return;
     }
     currentPlayerIndex = nextIndex;
+    // A ready screen can be reloaded before the next answer. Save its player
+    // and the updated targets together, including handoffs within a round.
+    saveGameState();
     showPlayerReady();
   } else {
     showQuestion();

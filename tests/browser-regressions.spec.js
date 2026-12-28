@@ -1,0 +1,104 @@
+const { test, expect } = require('@playwright/test');
+
+const core = '/multiplication_quiz_core.html';
+const names = ['A', 'B', 'C', 'D'];
+
+function hardSave(index, counts, target, maxima = [9, 9, 9, 9]) {
+  return {
+    currentMode: 'FRAC', fractionLevel: 'HARD', currentPlayerIndex: index,
+    qPerPlayer: 3, matchId: 'resume-test',
+    players: names.map((name, i) => ({
+      name, questionsDone: counts[i], targetQuestions: target, maxQuestions: maxima[i],
+      points: 0, score: 0, totalTime: 0, correctStreak: 0
+    }))
+  };
+}
+
+async function openSaved(page, snapshot) {
+  await page.goto(core);
+  await page.evaluate(save => localStorage.setItem('currentGame', JSON.stringify(save)), snapshot);
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume Game' }).click();
+}
+
+for (const [scenario, initial, next, target] of [
+  ['ordinary handoff', hardSave(0, [3, 0, 0, 0], 3), 1, 3],
+  ['next round', hardSave(3, [3, 3, 3, 3], 3), 0, 6],
+  ['unequal player limits', hardSave(3, [3, 3, 3, 3], 3, [3, 9, 9, 9]), 1, 6]
+]) {
+  test('reloading the ready screen keeps the correct player after ' + scenario, async ({ page }) => {
+    await openSaved(page, initial);
+    await page.locator('#proceedBtn').click();
+    await expect(page.locator('#currentTurnDisplay')).toHaveText(
+      "Next: " + names[next] + "'s Turn (Round " + target / 3 + ")"
+    );
+    await page.locator('#proceedBtn').click();
+    const ready = names[next] + "'s Turn (Round " + target / 3 + "/3)";
+    await expect(page.locator('#gameTitle')).toHaveText(ready);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('currentGame')));
+    expect(saved.currentPlayerIndex).toBe(next);
+    expect(saved.players[next].targetQuestions).toBe(target);
+    await page.reload();
+    await page.locator('#startBtn').click();
+    await expect(page.locator('#gameTitle')).toHaveText(ready);
+    await page.locator('#proceedBtn').click();
+    await expect(page.locator('#gameTitle')).toHaveText('Round ' + target / 3 + '/3: Question 1/3');
+    await expect(page.locator('#choices button')).toHaveCount(4);
+  });
+}
+
+test('a final handoff records one result, closes the leaderboard and replays', async ({ page }) => {
+  await openSaved(page, hardSave(3, [9, 9, 9, 9], 9));
+  await page.locator('#proceedBtn').click();
+  await expect(page.locator('#currentTurnDisplay')).toHaveText('Match Complete!');
+  await page.locator('#proceedBtn').click();
+  await page.locator('#showLeaderboardBtn').click();
+  await expect(page.locator('#historyList .history-item')).toHaveCount(4);
+  await page.locator('#closeLeaderboardBtn').click();
+  await expect(page.locator('#leaderboard')).toBeHidden();
+  await page.locator('#playAgainBtn').click();
+  await expect(page.locator('#startBtn')).toHaveText('GO');
+  expect(await page.evaluate(() => [
+    localStorage.getItem('currentGame'),
+    JSON.parse(localStorage.getItem('multQuizCompetitiveHistoryV1')).length
+  ])).toEqual([null, 1]);
+});
+
+test('a failed Hard generator has the same fallback as a missing one', async ({ page }) => {
+  await page.goto(core + '?mode=FRAC&level=HARD');
+  const levels = await page.evaluate(() => {
+    window.AdvancedFractionEngine = { generateQuestion() { throw Error('simulated'); } };
+    const failed = generateQuestion().meta.level;
+    window.AdvancedFractionEngine = undefined;
+    return [failed, generateQuestion().meta.level];
+  });
+  expect(levels).toEqual(['MEDIUM', 'MEDIUM']);
+});
+
+test('iframe keyboard pad preserves typed working as text and clears it on Next', async ({ page }) => {
+  await page.goto('/');
+  const frame = page.frameLocator('#mainQuizFrame');
+  await frame.locator('[data-mode="FRAC"]').click();
+  await frame.locator('[data-level="HARD"]').click();
+  // Use a real Hard question with a known incorrect choice to avoid random retries.
+  await frame.locator('#startBtn').evaluate(button => {
+    const quiz = button.ownerDocument.defaultView;
+    const generate = quiz.generateQuestion;
+    quiz.generateQuestion = () => {
+      const question = generate();
+      button.dataset.incorrect = question.options.findIndex(value => value !== question.correct);
+      return question;
+    };
+  });
+  await frame.locator('#startBtn').click();
+  await frame.locator('#workingPadToggle').click();
+  const input = frame.locator('#workingPadInput');
+  await expect(input).toBeFocused();
+  await input.fill('2 < 3 & <b>working</b>');
+  const wrong = Number(await frame.locator('#startBtn').getAttribute('data-incorrect'));
+  await frame.locator('#choices button').nth(wrong).click();
+  await expect(frame.locator('#solModalContent')).toContainText('2 < 3 & <b>working</b>');
+  await frame.locator('#solModalNextBtn').click();
+  await expect(frame.locator('#solutionModal')).toBeHidden();
+  await expect(input).toHaveValue('');
+});

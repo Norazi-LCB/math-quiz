@@ -155,12 +155,12 @@ for (const mode of ['TOPIC_MIXED', 'ALGEBRA_MIXED']) {
   });
 }
 
-test('Hard missing engine uses Medium, while a throwing engine falls through to Easy', () => {
+test('Hard uses Medium when the engine is missing or throws', () => {
   const { page } = quiz('FRAC', 'HARD');
   page.AdvancedFractionEngine = undefined;
   assert.equal(page.generateQuestion().meta.level, 'MEDIUM');
   page.AdvancedFractionEngine = { generateQuestion() { throw new Error('unavailable'); } };
-  assert.equal(page.generateQuestion().meta.level, 'EASY');
+  assert.equal(page.generateQuestion().meta.level, 'MEDIUM');
 });
 
 function player(name) {
@@ -201,7 +201,7 @@ test('Resume restores legacy targets, index and scores over the selected mode', 
   });
 });
 
-test('round rollover saves raised targets before switching from player four to one', () => {
+test('round rollover persists player one with the raised targets', () => {
   const saved = legacyGame();
   saved.players.forEach(p => { p.questionsDone = 3; });
   const { get, run, savedGame } = quiz('FRAC', 'HARD', saved);
@@ -209,7 +209,7 @@ test('round rollover saves raised targets before switching from player four to o
   get('proceedBtn').click(); // Ready to finished round summary.
   get('proceedBtn').click(); // Raise targets and go to the next ready screen.
   assert.equal(run('currentPlayerIndex'), 0);
-  assert.equal(savedGame().currentPlayerIndex, 3);
+  assert.equal(savedGame().currentPlayerIndex, 0);
   assert.deepEqual(savedGame().players.map(p => p.targetQuestions), [6, 6, 6, 6]);
 });
 
@@ -293,14 +293,15 @@ test('rollover caps each legacy target and skips players already at their maximu
   const { get, run, savedGame } = quiz('FRAC', 'HARD', saved);
   get('startBtn').click();
   get('proceedBtn').click();
+  assert.equal(get('currentTurnDisplay').textContent, "Next: B's Turn (Round 2)");
   get('proceedBtn').click();
   assert.equal(run('currentPlayerIndex'), 1);
-  assert.equal(savedGame().currentPlayerIndex, 3);
+  assert.equal(savedGame().currentPlayerIndex, 1);
   assert.deepEqual(savedGame().players.map(p => p.targetQuestions), [3, 5, 6, 6]);
   const resumed = quiz('MULT', 'EASY', savedGame());
   resumed.get('startBtn').click();
-  assert.equal(resumed.run('currentPlayerIndex'), 3);
-  assert.match(resumed.get('gameTitle').textContent, /D's Turn \(Round 2\/3\)/);
+  assert.equal(resumed.run('currentPlayerIndex'), 1);
+  assert.match(resumed.get('gameTitle').textContent, /B's Turn \(Round 2\/3\)/);
 });
 
 for (const [mode, level, rounds, block] of [
@@ -852,4 +853,35 @@ test('the launcher loads the core and its controls precede the classic browser e
   }
   assert.ok(html.slice(0, entry).includes('src="quiz_config.js"'));
   assert.doesNotMatch(html, /\sonclick\s*=/i);
+});
+
+test('zero clock origins and ticker IDs still measure and cancel exactly once', () => {
+  const { page } = quiz('MULT');
+  let now = 0;
+  const cancelled = [];
+  const timer = page.createQuestionTimer({
+    now: () => now, display() {}, schedule: () => 0, cancel: id => cancelled.push(id)
+  });
+  timer.start(true);
+  now = 1250;
+  assert.equal(timer.stop(), 1.25);
+  assert.equal(timer.stop(), 0);
+  timer.start(true);
+  timer.start(false);
+  timer.stop();
+  assert.deepEqual(cancelled, [0, 0]);
+});
+
+test('reload on an ordinary handoff resumes the next player without replaying a summary', () => {
+  const saved = legacyGame();
+  saved.currentPlayerIndex = 0;
+  saved.players[0].questionsDone = 3;
+  const { get, savedGame } = quiz('FRAC', 'HARD', saved);
+  get('startBtn').click();
+  get('proceedBtn').click();
+  get('proceedBtn').click();
+  assert.equal(savedGame().currentPlayerIndex, 1);
+  const resumed = quiz('MULT', 'EASY', savedGame());
+  resumed.get('startBtn').click();
+  assert.equal(resumed.get('gameTitle').textContent, "B's Turn (Round 1/3)");
 });

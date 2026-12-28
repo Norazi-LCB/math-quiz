@@ -123,15 +123,11 @@ const QuizSession = (() => {
     const current = players[index];
     const isFinal = current.questionsDone >= current.maxQuestions;
     const blockRound = config ? Math.floor(current.questionsDone / config.questionsPerRound) : null;
-    const nextIndex = nextPlayerIndex(players, index + 1, fallback);
-    if (nextIndex !== null) {
-      return { isFinal, blockRound, nextIndex, nextRound: roundInfo(players[nextIndex], config)?.round };
-    }
-    // The summary previews player one before the next round's targets are applied.
-    if (config && (!isFinal || players.some(p => p.questionsDone < p.maxQuestions))) {
-      return { isFinal, blockRound, nextIndex: 0, nextRound: blockRound + 1 };
-    }
-    return { isFinal, blockRound, nextIndex: null };
+    // Preview the same transition that Proceed will commit. Legacy saves
+    // can have players who reach their individual limit before the others.
+    const { nextIndex } = advanceTurn(players, index, config, fallback);
+    const nextRound = nextIndex === null ? undefined : roundInfo(players[nextIndex], config)?.round;
+    return { isFinal, blockRound, nextIndex, nextRound };
   }
 
   function advanceTurn(players, index, config, fallback) {
