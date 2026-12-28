@@ -43,6 +43,10 @@ function element() {
     children, appendChild(child) { children.push(child); },
     get innerHTML() { return html; },
     set innerHTML(value) { children.length = 0; html = value; },
+    querySelector(selector) {
+      if (selector !== 'button' || !html.includes('<button')) return null;
+      return children[0] ?? (children[0] = element());
+    },
     querySelectorAll: selector => selector === 'button' ? children : [],
     setAttribute(name, value) { attributes.set(name, value); },
     getAttribute(name) { return attributes.get(name); },
@@ -50,7 +54,7 @@ function element() {
   };
 }
 
-function quiz(mode, level = 'EASY', saved, initial = {}) {
+function quiz(mode, level = 'EASY', saved, initial = {}, storageOverride) {
   const elements = new Map();
   function get(id) {
     if (!elements.has(id)) elements.set(id, element());
@@ -72,7 +76,7 @@ function quiz(mode, level = 'EASY', saved, initial = {}) {
     URLSearchParams, location: { search: mode === undefined ? '' : '?mode=' + mode + '&level=' + level },
     console: { error: (...args) => errors.push(args), warn() {} },
     document: { getElementById: get, querySelector: get, querySelectorAll: selector => buttons[selector] || [], createElement: element },
-    localStorage: {
+    localStorage: storageOverride || {
       setItem: (k, v) => storage.set(k, String(v)), getItem: k => storage.get(k) ?? null,
       removeItem: k => storage.delete(k)
     },
@@ -258,7 +262,8 @@ test('scoreboard, results, history and match details break ties by time then ori
   const rows = get('scoreboard').children;
   const names = rows.map(row => row.children[0].innerHTML.match(/<span>(.*?)<\/span>/)[1]);
   assert.deepEqual(names, ['C', 'B', 'D', 'A']);
-  assert.equal(rows[3].classList.contains('sb-player-current'), true);
+  // D is the active player even after sorting by rank.
+  assert.deepEqual(rows.map(row => row.classList.contains('sb-player-current')), [false, false, true, false]);
   page.showMatchDetails(JSON.stringify(saved.players));
   assert.match(get('matchDetailsContent').innerHTML, /<td>C<\/td>.*<td>B<\/td>.*<td>D<\/td>.*<td>A<\/td>/s);
   page.endGame();
@@ -705,7 +710,8 @@ test('admin tables, match details and leaderboard preserve exact rendered rows',
   const rows = ['#matchHistoryTable tbody', '#playerStatsTable tbody', 'historyList']
     .flatMap(id => get(id).children.map(e => e.innerHTML));
   assert.equal(rows.length, 5);
-  assert.equal(markupHash(rows.join('') + get('matchDetailsContent').innerHTML), 'acd12ce99e708f41619084480173b3d08c21b669cf346019a98767fc42de5782');
+  assert.ok(rows[0].includes('<button type="button" class="small-btn">View</button>'));
+  assert.equal(markupHash(rows.join('') + get('matchDetailsContent').innerHTML), '083aec40e3610e6f148d2c5f6c90b84327dd8f2e5b84889b30b64a3694627f3e');
 });
 
 test('a restarted question replaces its ticker and scores from the new start', () => {
@@ -913,4 +919,93 @@ test('unreadable history leaves results visible and reports the unsaved match', 
   assert.equal(get('results').classList.contains('hidden'), false);
   assert.match(get('results').children.at(-1).textContent, /could not be saved/);
   assert.equal(storage.get(historyKey), '{');
+});
+
+test('typed answers must match the entire value, not a truncated prefix', () => {
+  const { page, get, savedGame } = quiz('ADD');
+  page.generateQuestion = () => ({ type: 'input', questionText: '2 + 3', correct: 5 });
+  get('startBtn').click();
+  get('answerInput').value = '5.7';
+  get('submitAnswerBtn').onclick();
+  assert.equal(savedGame().players[0].score, 0);
+});
+
+test('Medium feedback displays the actual multiplier', () => {
+  const { page, get } = quiz('FRAC', 'MEDIUM');
+  page.handleAnswer(player('Test'), 1, 1, 10, {});
+  assert.match(get('feedback').textContent, /\+115 pts .*x 1\.15\)/);
+});
+
+test('the resumed player alone is highlighted, even with duplicate names', () => {
+  const saved = legacyGame();
+  saved.players[3].name = saved.players[0].name;
+  const { page, get } = quiz('MULT', 'EASY', saved);
+  page.renderScoreboard();
+  assert.deepEqual(get('scoreboard').children.map(row => row.classList.contains('sb-player-current')),
+    [false, false, false, true]);
+});
+
+test('a failed audio device does not lose the score or stall the next question', () => {
+  const { page, get, advance, savedGame } = quiz('MULT');
+  page.AudioContext = class { constructor() { throw new Error('no audio output'); } };
+  page.generateQuestion = () => ({ type: 'mcq', questionText: '2 × 2', correct: 4, options: [4, 5] });
+  get('startBtn').click();
+  get('choices').children[0].onclick();
+  assert.equal(savedGame().players[0].score, 1);
+  advance();
+  get('choices').children[1].onclick();
+  assert.equal(savedGame().players[0].questionsDone, 2);
+});
+
+test('a full storage quota does not lock the player out after a correct answer', () => {
+  const { page, get, advance, run } = quiz('MULT');
+  page.generateQuestion = () => ({ type: 'mcq', questionText: '2 × 2', correct: 4, options: [4, 5] });
+  get('startBtn').click();
+  page.localStorage.setItem = () => { throw new Error('quota'); };
+  get('choices').children[0].onclick();
+  assert.equal(run('players[0].score'), 1);
+  assert.equal(get('storageWarning').classList.contains('hidden'), false);
+  advance();
+  assert.ok(!get('choices').children[0].disabled);
+});
+
+test('blocked storage still allows setup, selection, and play', () => {
+  const { get, run } = quiz('MULT', 'EASY', undefined, {}, {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+    removeItem() { throw new Error('blocked'); }
+  });
+  get('mode:FRAC').click();
+  get('level:HARD').click();
+  get('startBtn').click();
+  assert.equal(run('fractionLevel'), 'HARD');
+  assert.equal(get('choices').children.length, 4);
+  assert.equal(get('storageWarning').classList.contains('hidden'), false);
+});
+
+test('player names with apostrophes and angle brackets survive the history View button', () => {
+  const { page, get, storage } = quiz('MULT');
+  const name = "O'Neil <A> & Co";
+  storage.set(historyKey, JSON.stringify([{timestamp: '2026-01-02', players: [player(name)]}]));
+  page.renderAdminDashboard();
+  const row = get('#matchHistoryTable tbody').children[0];
+  assert.doesNotMatch(row.innerHTML, /onclick=|<A>/);
+  row.querySelector('button').click();
+  assert.equal(get('matchDetailsModal').classList.contains('hidden'), false);
+  assert.match(get('matchDetailsContent').innerHTML, /O&#039;Neil &lt;A&gt; &amp; Co/);
+});
+
+test('legacy fraction redirect honors explicit levels and works without storage', () => {
+  const script = read('advanced_fraction_quiz.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  function redirect(search, getItem) {
+    let target;
+    const location = { search, href: 'https://example.org/advanced_fraction_quiz.html',
+      replace(url) { target = new URL(url); } };
+    vm.runInNewContext(script, { location, window: { location }, localStorage: { getItem }, URL, URLSearchParams });
+    assert.equal(target.searchParams.get('mode'), 'FRAC');
+    return target.searchParams.get('level');
+  }
+  assert.equal(redirect('?level=medium', () => 'EASY'), 'MEDIUM');
+  assert.equal(redirect('', () => 'EASY'), 'EASY');
+  assert.equal(redirect('', () => { throw Error('blocked'); }), 'HARD');
 });

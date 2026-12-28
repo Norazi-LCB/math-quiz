@@ -1,6 +1,6 @@
 function createAdminView(
   { document, historyList, leaderboardDiv, passwordModal, adminPasswordInput, adminPanel },
-  { rankPlayers, newestFirst, playerStats, playerMetrics, formatDate }
+  { escapeHtml, rankPlayers, newestFirst, playerStats, playerMetrics, formatDate }
 ) {
   function showLeaderboard() {
     leaderboardDiv.classList.remove('hidden');
@@ -17,7 +17,7 @@ function createAdminView(
       const div = document.createElement('div');
       div.className = "history-item";
       div.innerHTML =
-        `<strong>#${index + 1} ${entry.name}</strong> – ${entry.totalPoints} pts (from ${entry.sessions} matches)`;
+        `<strong>#${index + 1} ${escapeHtml(entry.name)}</strong> – ${entry.totalPoints} pts (from ${entry.sessions} matches)`;
       historyList.appendChild(div);
     });
   }
@@ -77,7 +77,7 @@ function createAdminView(
       html += `
             <tr>
               <td>${idx + 1}</td>
-              <td>${p.name}</td>
+              <td>${escapeHtml(p.name)}</td>
               <td>${p.points}</td>
               <td>${p.score}/${p.questionsDone}</td>
               <td>${avg}</td>
@@ -109,10 +109,11 @@ function createAdminView(
       const tr = document.createElement('tr');
       tr.innerHTML = `
             <td>${date}</td>
-            <td><strong>${winner.name}</strong> (${winner.points})</td>
+            <td><strong>${escapeHtml(winner.name)}</strong> (${winner.points})</td>
             <td>${playerCount}</td>
-            <td><button class="small-btn" onclick='showMatchDetails(${JSON.stringify(match.players)})'>View</button></td>
+            <td><button type="button" class="small-btn">View</button></td>
           `;
+      tr.querySelector('button').addEventListener('click', () => showMatchDetails(match.players));
       tbody.appendChild(tr);
     });
   }
@@ -133,7 +134,7 @@ function createAdminView(
       const tr = document.createElement('tr');
       tr.innerHTML = `
             <td>#${index + 1}</td>
-            <td>${p.name}</td>
+            <td>${escapeHtml(p.name)}</td>
             <td>${p.matches}</td>
             <td>${p.wins}</td>
             <td>${winRate}</td>

@@ -4,7 +4,7 @@ function createQuizView(
     choicesDiv, feedbackEl, proceedBtn, winnerBannerEl, resultsTable,
     workingPadToggleEl, workingPadPanelEl, workingPadInputEl
   },
-  { requestFrame, scoreboardRound, fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd }
+  { requestFrame, scoreboardRound, escapeHtml, fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd }
 ) {
   function renderOrder(roster) {
     document.getElementById('orderDisplay').textContent = "Order: " + roster.map(p => p.name).join(" → ");
@@ -100,13 +100,13 @@ function createQuizView(
       const rank = index + 1;
       const div = document.createElement('div');
       div.className = "sb-player";
-      if (currentPlayer && p.name === currentPlayer.name) {
+      if (p === currentPlayer) {
         div.classList.add('sb-player-current');
       }
 
       const nameEl = document.createElement('div');
       nameEl.className = "sb-name";
-      nameEl.innerHTML = `<span>${p.name}</span> <span class="sb-rank-badge">#${rank}</span>`;
+      nameEl.innerHTML = `<span>${escapeHtml(p.name)}</span> <span class="sb-rank-badge">#${rank}</span>`;
 
       const ptsEl = document.createElement('div');
       ptsEl.className = "sb-points";
@@ -133,12 +133,12 @@ function createQuizView(
 
   function showSummary(player, nextPlayer, roundRobinConfig, { isFinal, blockRound, nextRound }) {
     const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
-    let roundSummaryText = `<p>${player.name} completed all questions.</p>`;
+    let roundSummaryText = `<p>${escapeHtml(player.name)} completed all questions.</p>`;
     if (roundRobinConfig) {
       if (isFinal) {
-        roundSummaryText = `<p>${player.name} completed all ${roundRobinConfig.rounds} rounds (${player.maxQuestions} questions)!</p>`;
+        roundSummaryText = `<p>${escapeHtml(player.name)} completed all ${roundRobinConfig.rounds} rounds (${player.maxQuestions} questions)!</p>`;
       } else {
-        roundSummaryText = `<p>${player.name} completed Round ${blockRound} of ${roundRobinConfig.rounds}.</p>`;
+        roundSummaryText = `<p>${escapeHtml(player.name)} completed Round ${blockRound} of ${roundRobinConfig.rounds}.</p>`;
       }
     }
 
@@ -185,7 +185,7 @@ function createQuizView(
   function renderResults(ranked) {
     const champion = ranked[0];
     winnerBannerEl.innerHTML =
-      `👑 <span>${champion.name}</span> is the champion! (${champion.points} pts)`;
+      `👑 <span>${escapeHtml(champion.name)}</span> is the champion! (${champion.points} pts)`;
 
     let html = `
       <table>
@@ -208,7 +208,7 @@ function createQuizView(
       html += `
         <tr>
           <td>${idx + 1}</td>
-          <td>${p.name}</td>
+          <td>${escapeHtml(p.name)}</td>
           <td>${p.points}</td>
           <td>${p.score}</td>
           <td>${p.questionsDone}</td>
@@ -290,8 +290,9 @@ function createQuizView(
       input.focus();
 
       const submitHandler = () => {
-        const val = parseInt(input.value);
-        if (isNaN(val)) return; // ignore empty
+        const raw = input.value.trim();
+        const val = Number(raw);
+        if (!raw || !Number.isFinite(val)) return;
         submit(val);
 
         // Detach both submission paths after a valid answer.
@@ -319,7 +320,7 @@ function createQuizView(
   function showCorrect(outcome, multiplier) {
     const { speedBonus, streakBonus, totalGain } = outcome;
     feedbackEl.textContent =
-      `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(1)})`;
+      `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(2).replace(/0$/, '')})`;
     feedbackEl.style.color = "#16a34a";
 
     gameDiv.classList.remove('correct-flash');

@@ -93,6 +93,7 @@ const quizView = createQuizView(
   {
     requestFrame: callback => requestAnimationFrame(callback),
     scoreboardRound: QuizSession.scoreboardRound,
+    escapeHtml: QuizCommon.escapeHtml,
     fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd
   }
 );
@@ -288,8 +289,8 @@ function showPlayerReady() {
 function renderScoreboard() {
   const sorted = QuizSession.rankPlayers(players);
 
-  // Highlight the first unfinished player in turn order, independent of rank.
-  const activeIndex = getNextPlayerIndex(0);
+  // A resumed turn may start anywhere in the roster.
+  const activeIndex = getNextPlayerIndex(currentPlayerIndex);
   const currentPlayer = activeIndex === null ? null : players[activeIndex];
 
   quizView.renderScoreboard(sorted, currentPlayer, p => ({
@@ -333,6 +334,18 @@ function advanceQuestion() {
   showQuestion();
 }
 
+// Keep the storage API fallible for callers that need to handle errors.
+// At the UI boundary, a failed save should never disable the next turn.
+function tryStorage(operation, fallback) {
+  try {
+    return operation();
+  } catch (error) {
+    document.getElementById('storageWarning').classList.remove('hidden');
+    console.warn('Device storage unavailable', error);
+    return fallback;
+  }
+}
+
 function handleAnswer(player, chosen, correct, timeTaken, q) {
   quizView.disableAnswers();
   const multiplier = getScoreMultiplier();
@@ -351,13 +364,13 @@ function handleAnswer(player, chosen, correct, timeTaken, q) {
   }
 
   renderScoreboard();
-  saveGameState();
+  tryStorage(saveGameState);
   if (advanceDelay !== null) setTimeout(advanceQuestion, advanceDelay);
 }
 
 function endGame() {
   quizView.showResults();
-  clearGameState();
+  tryStorage(clearGameState);
   const ranked = QuizSession.rankPlayers(players);
   quizView.renderResults(ranked);
   try {
@@ -415,6 +428,7 @@ const adminView = createAdminView(
   { document, historyList, leaderboardDiv, passwordModal, adminPasswordInput, adminPanel },
   {
     rankPlayers: QuizSession.rankPlayers,
+    escapeHtml: QuizCommon.escapeHtml,
     newestFirst: quizHistory.newestFirst,
     playerStats: quizHistory.playerStats,
     playerMetrics: quizHistory.playerMetrics,
@@ -514,7 +528,7 @@ function proceedFromSummary() {
     currentPlayerIndex = nextIndex;
     // A ready screen can be reloaded before the next answer. Save its player
     // and the updated targets together, including handoffs within a round.
-    saveGameState();
+    tryStorage(saveGameState);
     showPlayerReady();
   } else {
     showQuestion();
@@ -536,7 +550,10 @@ function bindWorkingPad() {
 function bindSetupChoices() {
   // Restore saved mode, optionally overridden by URL query params
   const params = new URLSearchParams(location.search);
-  const setupChoice = quizStorage.readSetup(params, currentMode);
+  const setupChoice = tryStorage(() => quizStorage.readSetup(params, currentMode), {
+    mode: (params.get('mode') || currentMode).toUpperCase(),
+    levelOverride: (params.get('level') || '').toUpperCase()
+  });
   currentMode = setupChoice.mode;
   quizView.markSelection('mode', currentMode);
 
@@ -545,7 +562,7 @@ function bindSetupChoices() {
     btn.addEventListener('click', () => {
       quizView.selectButton('mode', btn);
       currentMode = btn.dataset.mode;
-      quizStorage.saveMode(currentMode);
+      tryStorage(() => quizStorage.saveMode(currentMode));
 
       // Handle level sub-selector
       quizView.showLevels(currentMode === "FRAC");
@@ -563,14 +580,15 @@ function bindSetupChoices() {
       if (btn.disabled) return;
       quizView.selectButton('level', btn);
       fractionLevel = btn.dataset.level;
-      quizStorage.saveLevel(fractionLevel);
+      tryStorage(() => quizStorage.saveLevel(fractionLevel));
     });
   });
 
   // Initialize display for saved settings
   if (currentMode === "FRAC") {
     quizView.showLevels(true);
-    fractionLevel = quizStorage.readLevel(setupChoice.levelOverride, fractionLevel);
+    fractionLevel = tryStorage(() => quizStorage.readLevel(setupChoice.levelOverride, fractionLevel),
+      setupChoice.levelOverride || fractionLevel);
     quizView.markSelection('level', fractionLevel);
   }
 }
@@ -598,7 +616,7 @@ function bindAdminControls() {
 
   document.getElementById('clearHistoryBtn').addEventListener('click', () => {
     if (confirm("Are you sure you want to delete all history? This cannot be undone.")) {
-      quizStorage.clearHistory();
+      if (!tryStorage(() => { quizStorage.clearHistory(); return true; }, false)) return;
       alert("History cleared.");
       renderAdminDashboard();
       loadLeaderboard();
@@ -627,8 +645,8 @@ function bindResultControls() {
   // Capture the setup choice before Resume can replace it with the saved mode.
   startBtn.addEventListener('click', () => {
     if (isHardFracMode()) {
-      quizStorage.saveMode('FRAC');
-      quizStorage.saveLevel('HARD');
+      tryStorage(() => quizStorage.saveMode('FRAC'));
+      tryStorage(() => quizStorage.saveLevel('HARD'));
     }
   }, true);
   bindWorkingPad();
@@ -636,7 +654,7 @@ function bindResultControls() {
   if (loadGameState()) {
     const newGameBtn = quizView.showResume();
     newGameBtn.addEventListener('click', () => {
-      clearGameState();
+      if (!tryStorage(() => { clearGameState(); return true; }, false)) return;
       quizView.showStart();
       newGameBtn.remove();
       location.reload();

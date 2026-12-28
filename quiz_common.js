@@ -17,6 +17,15 @@
   };
 
   function playTone(frequency, type, peak, duration) {
+    try {
+      scheduleTone(frequency, type, peak, duration);
+    } catch (error) {
+      // A browser can expose AudioContext yet reject construction or playback.
+      console.warn('Quiz sound unavailable', error);
+    }
+  }
+
+  function scheduleTone(frequency, type, peak, duration) {
     const context = QuizCommon.ensureAudioContext();
     if (!context) return;
     const osc = context.createOscillator();
