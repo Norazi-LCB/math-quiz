@@ -8,6 +8,7 @@
   <script src="quiz_common.js"></script>
   <script src="advanced_fraction_engine.js"></script>
   <script src="questions/registry.js"></script>
+  <script src="questions/arithmetic.js"></script>
 <style>
 /* ===== CHALKBOARD SOLUTION MODAL ===== */
 .sol-modal-overlay{
@@ -307,11 +308,8 @@
       // Resolve Math.random at draw time so browser overrides still apply after startup.
       const questionTools = { random: () => Math.random(), shuffle };
       const questionRegistry = createQuestionRegistry(questionTools, {
-        MULT: () => generateBasicQuestion('MULT'),
-        ADD: () => generateBasicQuestion('ADD'),
-        SUB: () => generateBasicQuestion('SUB'),
-        DIV: () => generateBasicQuestion('DIV'),
-        MISSING: () => generateBasicQuestion('MISSING'),
+        ...createArithmeticQuestions(questionTools, GAME_CONFIG),
+        MISSING: generateMissingQuestion,
         FRAC: () => generateFractionQuestion(fractionLevel),
         DECIMAL: () => generateDecimalQuestion(),
         PERCENT: () => generatePercentQuestion(),
@@ -1258,113 +1256,61 @@
         };
       }
 
-      function generateBasicQuestion(mode) {
-        if (mode === "MISSING") {
-          const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
-          const missingMode = missingTypes[Math.floor(Math.random() * missingTypes.length)];
+      function generateMissingQuestion() {
+        const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
+        const missingMode = missingTypes[Math.floor(Math.random() * missingTypes.length)];
 
-          let correct, questionText, distractorRange;
+        let correct, questionText, distractorRange;
 
-          if (missingMode === "MULT") {
-            const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
-              ? GAME_CONFIG.baseTables : [2];
-            const a = baseList[Math.floor(Math.random() * baseList.length)];
-            const bMin = GAME_CONFIG.otherMin ?? 1;
-            const bMax = GAME_CONFIG.otherMax ?? 12;
-            const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
-            const product = a * b;
-            const hideFirst = Math.random() < 0.5;
-            correct = hideFirst ? a : b;
-            questionText = hideFirst ? `___ × ${b} = ${product}` : `${a} × ___ = ${product}`;
-            distractorRange = 4;
-          } else if (missingMode === "ADD") {
-            // a + b = sum, hide either a or b
-            const a = Math.floor(Math.random() * 50) + 5;  // 5..54
-            const b = Math.floor(Math.random() * 50) + 5;  // 5..54
-            const sum = a + b;
-            const hideFirst = Math.random() < 0.5;
-            correct = hideFirst ? a : b;
-            questionText = hideFirst ? `___ + ${b} = ${sum}` : `${a} + ___ = ${sum}`;
-            distractorRange = 5;
-          } else if (missingMode === "SUB") {
-            // a - b = diff, hide either a or b
-            const diff = Math.floor(Math.random() * 30) + 1; // 1..30
-            const b = Math.floor(Math.random() * 30) + 1;    // 1..30
-            const a = diff + b;
-            const hideFirst = Math.random() < 0.5;
-            correct = hideFirst ? a : b;
-            questionText = hideFirst ? `___ − ${b} = ${diff}` : `${a} − ___ = ${diff}`;
-            distractorRange = 5;
-          } else { // DIV
-            // a ÷ b = quotient, hide either a or quotient
-            const b = Math.floor(Math.random() * 11) + 2;       // 2..12
-            const quotient = Math.floor(Math.random() * 11) + 2; // 2..12
-            const a = b * quotient;
-            const hideFirst = Math.random() < 0.5;
-            correct = hideFirst ? a : quotient;
-            questionText = hideFirst ? `___ ÷ ${b} = ${quotient}` : `${a} ÷ ${b} = ___`;
-            distractorRange = 4;
-          }
-
-          const choices = new Set([correct]);
-          while (choices.size < 4) {
-            let offset = Math.floor(Math.random() * (distractorRange * 2 + 1)) - distractorRange;
-            if (offset === 0) offset = distractorRange + 1;
-            const cand = correct + offset;
-            if (cand > 0) choices.add(cand);
-          }
-          return { correct, options: shuffle([...choices]), type: 'mcq', questionText };
+        if (missingMode === "MULT") {
+          const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
+            ? GAME_CONFIG.baseTables : [2];
+          const a = baseList[Math.floor(Math.random() * baseList.length)];
+          const bMin = GAME_CONFIG.otherMin ?? 1;
+          const bMax = GAME_CONFIG.otherMax ?? 12;
+          const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
+          const product = a * b;
+          const hideFirst = Math.random() < 0.5;
+          correct = hideFirst ? a : b;
+          questionText = hideFirst ? `___ × ${b} = ${product}` : `${a} × ___ = ${product}`;
+          distractorRange = 4;
+        } else if (missingMode === "ADD") {
+          // a + b = sum, hide either a or b
+          const a = Math.floor(Math.random() * 50) + 5;  // 5..54
+          const b = Math.floor(Math.random() * 50) + 5;  // 5..54
+          const sum = a + b;
+          const hideFirst = Math.random() < 0.5;
+          correct = hideFirst ? a : b;
+          questionText = hideFirst ? `___ + ${b} = ${sum}` : `${a} + ___ = ${sum}`;
+          distractorRange = 5;
+        } else if (missingMode === "SUB") {
+          // a - b = diff, hide either a or b
+          const diff = Math.floor(Math.random() * 30) + 1; // 1..30
+          const b = Math.floor(Math.random() * 30) + 1;    // 1..30
+          const a = diff + b;
+          const hideFirst = Math.random() < 0.5;
+          correct = hideFirst ? a : b;
+          questionText = hideFirst ? `___ − ${b} = ${diff}` : `${a} − ___ = ${diff}`;
+          distractorRange = 5;
+        } else { // DIV
+          // a ÷ b = quotient, hide either a or quotient
+          const b = Math.floor(Math.random() * 11) + 2;       // 2..12
+          const quotient = Math.floor(Math.random() * 11) + 2; // 2..12
+          const a = b * quotient;
+          const hideFirst = Math.random() < 0.5;
+          correct = hideFirst ? a : quotient;
+          questionText = hideFirst ? `___ ÷ ${b} = ${quotient}` : `${a} ÷ ${b} = ___`;
+          distractorRange = 4;
         }
 
-        if (mode === "ADD") {
-          // Addition: 2 digits + 2 digits (max ~99+99)
-          const a = Math.floor(Math.random() * 90) + 10; // 10..99
-          const b = Math.floor(Math.random() * 90) + 10; // 10..99
-          return { a, b, correct: a + b, operator: '+', type: 'input' };
-        }
-        else if (mode === "SUB") {
-          // Subtraction: a (max 100), b < a. result > 0.
-          const a = Math.floor(Math.random() * 98) + 3; // 3..100
-          const b = Math.floor(Math.random() * (a - 2)) + 1; // 1..a-1
-          return { a, b, correct: a - b, operator: '−', type: 'input' };
-        }
-        else if (mode === "DIV") {
-          // Division: Inverse multiplication
-          const ans = Math.floor(Math.random() * 11) + 2; // 2..12
-          const factor = Math.floor(Math.random() * 11) + 2; // 2..12
-          const a = ans * factor; // Big number
-          const b = factor;
-
-          // Distractors
-          const correct = ans;
-          const choices = new Set([correct]);
-          while (choices.size < 4) {
-            let offset = Math.floor(Math.random() * 5) - 2;
-            if (offset === 0) offset = 3;
-            const val = correct + offset;
-            if (val > 0) choices.add(val);
-          }
-          return { a, b, correct, operator: '÷', options: shuffle([...choices]), type: 'mcq' };
-        }
-
-        // MULT (Default)
-        const baseList = (GAME_CONFIG.baseTables && GAME_CONFIG.baseTables.length)
-          ? GAME_CONFIG.baseTables
-          : [2];
-        const a = baseList[Math.floor(Math.random() * baseList.length)];
-        const bMin = GAME_CONFIG.otherMin ?? 1;
-        const bMax = GAME_CONFIG.otherMax ?? 12;
-        const b = Math.floor(Math.random() * (bMax - bMin + 1)) + bMin;
-
-        const correct = a * b;
         const choices = new Set([correct]);
         while (choices.size < 4) {
-          let offset = Math.floor(Math.random() * 7) - 3; // -3..3
-          if (offset === 0) offset = 4;
-          const cand = correct + offset * a;
+          let offset = Math.floor(Math.random() * (distractorRange * 2 + 1)) - distractorRange;
+          if (offset === 0) offset = distractorRange + 1;
+          const cand = correct + offset;
           if (cand > 0) choices.add(cand);
         }
-        return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq' };
+        return { correct, options: shuffle([...choices]), type: 'mcq', questionText };
       }
 
       function showPlayerReady() {
