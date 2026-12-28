@@ -34,6 +34,7 @@ the exercised behavior, not full manual acceptance on every device.
 | 8: math accuracy and fairness | Fraction simplest-form choices, decimal and percentage explanations/diagrams, negative integers, distinct choices, balanced mixed-topic allocation. |
 | 9: metadata and learning | Per-player records, actual topic/level, stable identity, reload, wrong/correct records, separate history and learning clearing, storage errors. |
 | 10: Money | Every level, RM/sen, exact change, split bills, discounts, affordable quantities, fair skill coverage, independent saved difficulty and longer prompt wrapping. |
+| 11: Individual practice | Learner selection, manual topic/level, recent-error revision, correct/wrong feedback, ten-question results, abort/reload, practice evidence and unchanged competition. |
 
 ## 1. Setup (Windows PowerShell)
 
@@ -68,7 +69,7 @@ npm run test:core
 npm run test:fractions
 ```
 
-At Phase 10: 136 Node tests, 7,500 seeded money questions + 45 boundary cases
+At Phase 11: 141 Node tests, 7,500 seeded money questions + 45 boundary cases
 (within the Node tests), and 7,000 advanced fraction questions. Later phases add
 tests; use the actual totals and require zero failures.
 
@@ -115,7 +116,8 @@ npx playwright show-report
 ```
 
 View or retain the desktop report before running mobile if you need both reports;
-the next run can overwrite it. Phase 10 CI previously passed 32 Chromium tests.
+the next run can overwrite it. Phase 10 CI previously passed 32 Chromium tests. Phase 11 adds one browser
+regression (33 total), pending local verification.
 
 ## 4. Manual device verification
 
@@ -149,6 +151,10 @@ origins and profiles.
 - [ ] Admin tabs, leaderboard/history/detail, individual progress, clear controls and cancel confirmations work.
 - [ ] Learning records retain correct learner, skill and difficulty (including Hard fallback); wrong answers recorded.
 - [ ] In a throwaway profile, clear learning independently from match history and vice versa.
+- [ ] Individual practice: all topic types, easy fraction diagrams, both answer types, and Money at all levels.
+- [ ] Ten-question result, next, exit, reload and attempted answers; no competition points or history changes.
+- [ ] Targeted revision uses the selected learner’s own previous errors, actual level and skill; no-data fallback is explicit.
+- [ ] Admin counts practice attempts separately; storage failure warns without preventing practice.
 - [ ] Responsive screen: no clipped prompts, overflowing choices, unusable pad or hidden buttons; test portrait/landscape.
 - [ ] Repeat on real Chromium, Firefox, Safari, Android Chrome and iOS Safari.
 

@@ -1046,3 +1046,13 @@ tr:hover td {
   font-size: clamp(1rem, 3.5vw, 1.45rem);
   overflow-wrap: anywhere;
 }
+
+#practiceSetup { display: grid; gap: 0.6rem; max-width: 32rem; margin: 0 auto; }
+#practice select, #practice textarea, #practice input {
+  font: inherit; padding: 0.6rem; width: 100%; box-sizing: border-box;
+}
+#practicePrompt { font-size: clamp(1.2rem, 3.4vw, 2.1rem); line-height: 1.4; overflow-wrap: anywhere; margin: 1rem 0; }
+#practiceChoices { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+#practiceChoices button { min-width: 0; white-space: normal; font-size: clamp(1rem, 2.8vw, 1.6rem); }
+#practiceFeedback { overflow-wrap: anywhere; margin: 1rem 0; }
+#practiceExit { margin-top: 0.8rem; }

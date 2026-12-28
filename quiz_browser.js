@@ -754,3 +754,30 @@ function bindResultControls() {
   proceedBtn.addEventListener('click', proceedFromSummary);
   bindAdminControls();
 })();
+
+// Individual practice uses the same generators but no competitive session state.
+const practiceController = createPracticeController({
+  document, roster: QuizSession.createPlayers(GAME_CONFIG.players,null,GAME_CONFIG.defaultQuestionsPerPlayer),
+  readAttempts: () => tryLearning(() => quizAssessment.list(),null),
+  record: row => tryLearning(() => quizAssessment.record(row),false),
+  generate: target => {
+    if (target.topic==='FRAC') return generateFractionQuestion(target.difficulty);
+    if (target.topic==='MONEY') {
+      const subtype=moneyQuestions.subtypes(target.difficulty).includes(target.subtype)?target.subtype:undefined;
+      return generateMoneyQuestion(target.difficulty,subtype);
+    }
+    return questionRegistry.generate(target.topic);
+  },
+  format: fracToHTML, escapeHtml: QuizCommon.escapeHtml,
+  renderVisual: q => {
+    const v=q.visual;
+    if (!v) return '';
+    if (v.kind==='pie'||v.kind==='bar')
+      return renderFractionPie(v.numerator,v.denominator,!['identify','simplify','equivalent'].includes(q.meta.subtype));
+    if (v.kind==='compareBars'||v.kind==='comparePies')
+      return renderComparePies(v.left.numerator,v.left.denominator,v.right.numerator,v.right.denominator);
+    return '';
+  },
+  now: () => performance.now(),
+  newId: () => 'practice:'+Date.now()+':'+Math.random().toString(36).slice(2)
+});

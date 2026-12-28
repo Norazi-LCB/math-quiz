@@ -1501,3 +1501,104 @@ test('invalid Money save is rejected without changing or discarding the original
   assert.equal(page.loadGameState(),false);
   assert.deepEqual(savedGame(),saved);
 });
+
+test('targeted revision uses only the selected learner and recent skill errors', () => {
+  const {run}=quiz('MULT');
+  const planned=run(`(() => {
+    const row=(playerId,topic,subtype,ok)=>({playerId,topic,subtype,difficulty:'EASY',isCorrect:ok});
+    const rows=[row('b','ADD','add',false),row('a','SUB','subtract',false),
+      ...Array.from({length:5},()=>row('a','SUB','subtract',true)),
+      row('a','MULT','multiply',false),row('a','MULT','multiply',true),
+      row('a','DIV','divide',false),row('a','DIV','divide',false)];
+    return planPracticeRevision(rows,'a').map(x=>x.topic);
+  })()`);
+  assert.deepEqual(Array.from(planned),['DIV','MULT']);
+});
+
+test('practice mode records one answer per slot and leaves an unfinished competition unchanged', () => {
+  const saved=legacyGame();
+  const {page,run,get,storage,savedGame,history}=quiz('MULT','EASY',saved);
+  const original=JSON.stringify(savedGame());
+  get('practiceBtn').click();
+  assert.equal(get('practice').classList.contains('hidden'),false);
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='MONEY';
+  get('practiceLevel').value='HARD';
+  get('practiceStart').click();
+  for(let n=1;n<=10;n++){
+    const q=run('practiceController.currentQuestion()');
+    assert.equal(q.meta.topic,'MONEY');
+    assert.equal(q.meta.difficulty,'HARD');
+    const button=get('practiceChoices').children[q.options.indexOf(q.correct)];
+    button.onclick(); button.onclick();
+    assert.equal(progressRows(storage).length,n);
+    get('practiceNext').click();
+  }
+  const rows=progressRows(storage);
+  assert.ok(rows.every(r=>r.playerId==='player-1'&&r.source==='practice'&&r.isCorrect));
+  assert.match(get('practiceStatus').textContent,/10\/10/);
+  assert.equal(JSON.stringify(savedGame()),original);
+  assert.equal(history().length,0);
+  get('practiceExit').click();
+  assert.equal(get('setup').classList.contains('hidden'),false);
+  assert.equal(JSON.stringify(savedGame()),original);
+});
+
+test('practice targeting cannot falsely label an unavailable subtype', () => {
+  const {run}=quiz('MULT');
+  const result=run(`(() => {
+    let count=0;
+    const q={meta:{topic:'MULT',subtype:'multiply',difficulty:'EASY'}};
+    const r=drawPracticeQuestion({topic:'MULT',subtype:'retired',difficulty:'EASY'},()=>{count++;return q;});
+    return {count,matched:r.matched,topic:r.question.meta.topic};
+  })()`);
+  assert.equal(result.count,40);
+  assert.equal(result.matched,false);
+  assert.equal(result.topic,'MULT');
+});
+
+test('practice targets actual recent errors and a stale answer cannot escape its session', () => {
+  const {get,run,storage}=quiz('MULT');
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-2';
+  get('practiceTopic').value='MONEY';
+  get('practiceLevel').value='MEDIUM';
+  get('practiceStart').click();
+  const q=run('practiceController.currentQuestion()');
+  const stale=get('practiceChoices').children[q.options.findIndex(v=>v!==q.correct)].onclick;
+  stale();
+  get('practiceExit').click();
+  stale();
+  assert.equal(progressRows(storage).length,1);
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-2';
+  get('practiceTopic').value='REVISION';
+  get('practiceStart').click();
+  const revision=run('practiceController.currentQuestion()');
+  assert.equal(revision.meta.topic,'MONEY');
+  assert.equal(revision.meta.subtype,q.meta.subtype);
+  assert.equal(revision.meta.difficulty,'MEDIUM');
+  stale();
+  assert.equal(progressRows(storage).length,1);
+  get('practiceChoices').children[revision.options.indexOf(revision.correct)].onclick();
+  assert.equal(progressRows(storage).length,2);
+  assert.equal(run('quizAssessment.summary()[0].skills[0].practiceAttempts'),2);
+});
+
+test('practice numeric input ignores empty values and keeps corrupt learning data intact', () => {
+  const {get,run,storage}=quiz('MULT','EASY',undefined,{[progressKey]:'broken'});
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='ADD';
+  get('practiceStart').click();
+  get('practiceInput').value='';
+  get('practiceSubmit').onclick();
+  assert.ok(get('practiceNext').classList.contains('hidden'));
+  get('practiceInput').value=String(run('practiceController.currentQuestion().correct'));
+  get('practiceSubmit').onclick();
+  assert.ok(!get('practiceNext').classList.contains('hidden'));
+  assert.equal(storage.get(progressKey),'broken');
+  assert.ok(!get('learningWarning').classList.contains('hidden'));
+  get('practiceNext').click();
+  assert.match(get('practiceStatus').textContent,/Question 2\/10/);
+});

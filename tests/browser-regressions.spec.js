@@ -220,3 +220,34 @@ for (const level of ['EASY','MEDIUM','HARD']) {
     expect(delivered).toBe(level);
   });
 }
+
+test('individual practice revises the learner’s money error without changing a saved match', async ({page}) => {
+  await page.goto(core);
+  const snapshot=hardSave(0,[0,0,0,0],3);
+  await page.evaluate(saved=>localStorage.setItem('currentGame',JSON.stringify(saved)),snapshot);
+  await page.reload();
+  await page.locator('#practiceBtn').click();
+  await page.locator('#practiceLearner').selectOption('player-1');
+  await page.locator('#practiceTopic').selectOption('MONEY');
+  await page.locator('#practiceLevel').selectOption('HARD');
+  await page.locator('#practiceStart').click();
+  const wrong=await page.evaluate(()=> {
+    const q=practiceController.currentQuestion();
+    return q.options.findIndex(v=>v!==q.correct);
+  });
+  await page.locator('#practiceChoices button').nth(wrong).click();
+  await expect(page.locator('#practiceFeedback')).toContainText('Correct answer');
+  await page.locator('#practiceExit').click();
+  await expect(page.locator('#startBtn')).toHaveText('Resume Game');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('currentGame')))).toEqual(snapshot);
+  const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('mathQuizLearningV1')).attempts);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({playerId:'player-1',topic:'MONEY',difficulty:'HARD',source:'practice',isCorrect:false});
+  await page.reload();
+  await page.locator('#practiceBtn').click();
+  await page.locator('#practiceLearner').selectOption('player-1');
+  await page.locator('#practiceTopic').selectOption('REVISION');
+  await page.locator('#practiceStart').click();
+  expect(await page.evaluate(()=>practiceController.currentQuestion().meta.subtype)).toBe(rows[0].subtype);
+  expect(await page.evaluate(()=>practiceController.currentQuestion().meta.difficulty)).toBe('HARD');
+});

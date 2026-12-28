@@ -13,7 +13,8 @@ function createQuizAssessment({readLearning,writeLearning,clearLearning},
       && answer(r.chosen) && answer(r.correct) && r.isCorrect === (r.chosen === r.correct)
       && Number.isFinite(r.seconds) && r.seconds >= 0 && typeof r.hintShown === 'boolean'
       && Number.isFinite(Date.parse(r.answeredAt))
-      && (r.misconception === undefined || text(r.misconception));
+      && (r.misconception === undefined || text(r.misconception))
+      && (r.source === undefined || r.source === 'practice');
   }
   function list() {
     const raw=readLearning();
@@ -25,11 +26,12 @@ function createQuizAssessment({readLearning,writeLearning,clearLearning},
     }
     return doc.attempts;
   }
-  function record({matchId,playerId,name,mode,questionNumber,meta,prompt,chosen,correct,isCorrect,seconds,hintShown}) {
+  function record({matchId,playerId,name,mode,questionNumber,meta,prompt,chosen,correct,isCorrect,seconds,hintShown,source}) {
     if(!meta?.topic) return false;
     const row={matchId,playerId,name,mode,questionNumber,topic:meta.topic,subtype:meta.subtype,
       difficulty:meta.difficulty,learningObjective:meta.learningObjective,answerFormat:meta.answerFormat,
       prompt,chosen,correct,isCorrect,seconds,hintShown,answeredAt:now().toISOString()};
+    if(source!==undefined) row.source=source;
     const misconception=!isCorrect && meta.distractors?.find(d=>d.answer===chosen)?.misconception;
     if(text(misconception)) row.misconception=misconception;
     if(!valid(row)) throw new TypeError('Invalid learning attempt');
@@ -55,9 +57,10 @@ function createQuizAssessment({readLearning,writeLearning,clearLearning},
       const skillKey=JSON.stringify([r.topic,r.subtype,r.difficulty]);
       if(!player.skills.has(skillKey)) player.skills.set(skillKey,{
         topic:r.topic,subtype:r.subtype,difficulty:r.difficulty,learningObjective:r.learningObjective,
-        attempts:0,correct:0,totalSeconds:0,hintsShown:0,hintedCorrect:0,unhintedCorrect:0,misconceptions:Object.create(null)});
+        attempts:0,practiceAttempts:0,correct:0,totalSeconds:0,hintsShown:0,hintedCorrect:0,unhintedCorrect:0,misconceptions:Object.create(null)});
       const skill=player.skills.get(skillKey);
       skill.attempts++;
+      skill.practiceAttempts+=Number(r.source==='practice');
       skill.correct+=Number(r.isCorrect);
       skill.totalSeconds+=r.seconds;
       skill.hintsShown+=Number(r.hintShown);

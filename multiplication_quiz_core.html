@@ -11,6 +11,7 @@
   <script src="storage.js"></script>
   <script src="history.js"></script>
   <script src="assessment.js"></script>
+  <script src="practice.js"></script>
   <script src="quiz_view.js"></script>
   <script src="admin_view.js"></script>
   <script src="solutions.js"></script>
@@ -133,8 +134,47 @@
 
       <p id="currentPlayerDisplay"></p>
       <button id="startBtn">GO</button>
+      <button id="practiceBtn" type="button" class="secondary-btn">Individual practice</button>
       <button id="adminBtn" class="secondary-btn"
         style="margin-top: 10px; font-size: 0.9rem; padding: 8px 16px;">Admin</button>
+    </div>
+
+    <div id="practice" class="card hidden">
+      <h2>Individual practice</h2>
+      <p>No competition points or time pressure. Answers are added to learning progress.</p>
+      <p id="practiceStatus" role="status"></p>
+      <div id="practiceSetup">
+        <label for="practiceLearner">Learner</label>
+        <select id="practiceLearner"></select>
+        <label for="practiceTopic">Topic</label>
+        <select id="practiceTopic">
+          <option value="REVISION">Revise recent errors</option>
+          <option value="MULT">Multiplication</option><option value="ADD">Addition</option>
+          <option value="SUB">Subtraction</option><option value="DIV">Division</option>
+          <option value="MISSING">Missing number</option><option value="DECIMAL">Decimals</option>
+          <option value="PERCENT">Percentages</option><option value="RATIO">Ratio</option>
+          <option value="ALGEBRA">Algebra</option><option value="INTEGER_ORDER">Integers &amp; order</option>
+          <option value="FRAC">Fractions</option><option value="MONEY">Money (RM)</option>
+        </select>
+        <label for="practiceLevel">Difficulty (Fractions and Money only)</label>
+        <select id="practiceLevel"><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select>
+        <button type="button" id="practiceStart">Start 10 questions</button>
+      </div>
+      <div id="practiceQuestionArea" class="hidden">
+        <p id="practiceObjective"></p>
+        <div id="practiceVisual"></div>
+        <div id="practicePrompt"></div>
+        <div id="practiceChoices" class="choices"></div>
+        <div id="practiceInputArea" class="hidden">
+          <label for="practiceInput">Answer</label><input id="practiceInput" type="number" inputmode="decimal">
+          <button id="practiceSubmit" type="button">Submit</button>
+        </div>
+        <label for="practicePad">Working pad</label>
+        <textarea id="practicePad" rows="3"></textarea>
+        <div id="practiceFeedback" aria-live="polite"></div>
+        <button id="practiceNext" type="button" class="hidden">Next →</button>
+      </div>
+      <button id="practiceExit" type="button" class="secondary-btn">Back to competition</button>
     </div>
 
     <div id="game" class="card hidden">

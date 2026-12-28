@@ -75,5 +75,5 @@ retained slots; expired records are unavailable for analysis.
 - `npm run test:e2e`: includes a real browser learning-record reload and clearing check.
 
 [Phase 10 Money & Real-World Word Problems](MONEY_MODULE.md) uses the same contract.
-Practice, targeted revision, adaptive difficulty and richer mastery analytics
-are later phases.
+[Individual practice and targeted revision (Phase 11)](PRACTICE_MODULE.md) also uses this journal.
+Adaptive difficulty and richer mastery analytics remain later phases.
