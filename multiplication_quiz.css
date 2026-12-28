@@ -645,6 +645,7 @@ button:disabled {
 
 .admin-tabs {
   display: flex;
+  flex-wrap: wrap;
   background: #f1f5f9;
   padding: 0 20px;
   border-bottom: 1px solid #e2e8f0;
@@ -1028,3 +1029,45 @@ tr:hover td {
 }
 #game.card::-webkit-scrollbar { display: none; } /* Chrome/Safari */
 #game.card:hover { transform: none; box-shadow: var(--shadow-lg); } /* suppress card lift during play */
+
+
+/* Money situations are full sentences; size them for reading on small screens. */
+#questionText[data-topic="MONEY"], #questionText[data-topic="TIME"], #questionText[data-topic="MEASUREMENT"] {
+  display: block;
+  font-size: clamp(1.15rem, 3.2vw, 1.65rem);
+  line-height: 1.45;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+.choices[data-topic="MONEY"], .choices[data-topic="TIME"], .choices[data-topic="MEASUREMENT"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices[data-topic="MONEY"] button, .choices[data-topic="TIME"] button, .choices[data-topic="MEASUREMENT"] button {
+  font-size: clamp(1rem, 3.5vw, 1.45rem);
+  overflow-wrap: anywhere;
+}
+
+#practiceSetup { display: grid; gap: 0.6rem; max-width: 32rem; margin: 0 auto; }
+#practice select, #practice textarea, #practice input {
+  font: inherit; padding: 0.6rem; width: 100%; box-sizing: border-box;
+}
+#practicePrompt { font-size: clamp(1.2rem, 3.4vw, 2.1rem); line-height: 1.4; overflow-wrap: anywhere; margin: 1rem 0; }
+#practiceChoices { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+#practiceChoices button { min-width: 0; white-space: normal; font-size: clamp(1rem, 2.8vw, 1.6rem); }
+#practiceFeedback { overflow-wrap: anywhere; margin: 1rem 0; }
+#practiceExit { margin-top: 0.8rem; }
+
+/* The clock's children are proportional to a single circular dial. */
+.analogue-clock {
+  position: relative; width: clamp(146px, 36vw, 210px); aspect-ratio: 1; max-width: 100%;
+  margin: 0.4rem auto; padding: 0.3rem; box-sizing: border-box;
+}
+.clock-face {
+  position: absolute; inset: 0.3rem; border-radius: 50%;
+  border: 3px solid #1e293b; box-sizing: border-box; background: #fff; color: #0f172a;
+}
+.clock-number { position: absolute; transform: translate(-50%, -50%); font-size: clamp(0.8rem, 3vw, 1.1rem); font-weight: 700; }
+.clock-hand { position: absolute; bottom: 50%; left: 50%; transform-origin: center bottom; border-radius: 5px 5px 0 0; }
+.clock-hour { width: 7px; margin-left: -3.5px; height: 26%; background: #0f172a; }
+.clock-minute { width: 4px; margin-left: -2px; height: 35%; background: #2563eb; }
+.clock-pin { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; transform: translate(-50%,-50%); border-radius: 50%; background: #0f172a; }

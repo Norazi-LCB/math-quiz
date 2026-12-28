@@ -5,44 +5,43 @@
   QuizCommon.HISTORY_KEY = 'multQuizCompetitiveHistoryV1';
   QuizCommon.STATE_KEY = 'currentGame';
 
-  // Audio helpers
-  let _audioCtx = null;
-  function ensureAudioContext(){
-    if (!_audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) _audioCtx = new AC();
+  // Web Audio may be unavailable until the first interaction. Both tones
+  // share one context, created only when the browser provides a constructor.
+  let audioContext = null;
+  QuizCommon.ensureAudioContext = function() {
+    if (!audioContext) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (Audio) audioContext = new Audio();
+    }
+    return audioContext;
+  };
+
+  function playTone(frequency, type, peak, duration) {
+    try {
+      scheduleTone(frequency, type, peak, duration);
+    } catch (error) {
+      // A browser can expose AudioContext yet reject construction or playback.
+      console.warn('Quiz sound unavailable', error);
     }
   }
-  QuizCommon.playBeepCorrect = function(){
-    ensureAudioContext();
-    if (!_audioCtx) return;
-    const duration = 0.18;
-    const osc = _audioCtx.createOscillator();
-    const gain = _audioCtx.createGain();
-    osc.frequency.value = 880;
-    osc.type = 'sine';
-    gain.gain.setValueAtTime(0.0, _audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.4, _audioCtx.currentTime + 0.01);
-    gain.gain.linearRampToValueAtTime(0.0, _audioCtx.currentTime + duration);
-    osc.connect(gain).connect(_audioCtx.destination);
+
+  function scheduleTone(frequency, type, peak, duration) {
+    const context = QuizCommon.ensureAudioContext();
+    if (!context) return;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.frequency.value = frequency;
+    osc.type = type;
+    gain.gain.setValueAtTime(0, context.currentTime);
+    gain.gain.linearRampToValueAtTime(peak, context.currentTime + 0.01);
+    gain.gain.linearRampToValueAtTime(0, context.currentTime + duration);
+    osc.connect(gain).connect(context.destination);
     osc.start();
-    osc.stop(_audioCtx.currentTime + duration + 0.02);
-  };
-  QuizCommon.playBeepWrong = function(){
-    ensureAudioContext();
-    if (!_audioCtx) return;
-    const duration = 0.25;
-    const osc = _audioCtx.createOscillator();
-    const gain = _audioCtx.createGain();
-    osc.frequency.value = 220;
-    osc.type = 'square';
-    gain.gain.setValueAtTime(0.0, _audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.5, _audioCtx.currentTime + 0.01);
-    gain.gain.linearRampToValueAtTime(0.0, _audioCtx.currentTime + duration);
-    osc.connect(gain).connect(_audioCtx.destination);
-    osc.start();
-    osc.stop(_audioCtx.currentTime + duration + 0.02);
-  };
+    osc.stop(context.currentTime + duration + 0.02);
+  }
+
+  QuizCommon.playBeepCorrect = () => playTone(880, 'sine', 0.4, 0.18);
+  QuizCommon.playBeepWrong = () => playTone(220, 'square', 0.5, 0.25);
 
   // HTML utils
   QuizCommon.escapeHtml = function(value){
@@ -196,37 +195,36 @@
     return { correct, options };
   };
 
+  function simplificationStep(step, n, d) {
+    const factor = gcd(n, d);
+    if (factor === 1) return '';
+    return `<div class="step"><span class="step-num">${step}</span>Divide the numerator and denominator by ${factor}. ` +
+      `${QuizCommon.fmtFracHTML(n,d)} = ${QuizCommon.fmtFracHTML(n / factor,d / factor)}</div>`;
+  }
+
   QuizCommon.buildDiffDenomSolution = function(n1, d1, n2, d2, lcd, resN, op){
     const f1 = lcd / d1, f2 = lcd / d2;
     const conv1 = n1 * f1, conv2 = n2 * f2;
-    const [sN, sD] = QuizCommon.simplifyFrac(resN, lcd);
     const sym  = op === 'add' ? '+' : '−';
     const word = op === 'add' ? 'Add' : 'Subtract';
-    const needSimplify = sN !== resN || sD !== lcd;
     return (
       `<div class="solution-box"><div class="solution-steps">` +
       `<div class="step"><span class="step-num">1</span>Find LCD of ${d1} and ${d2}: <strong>LCD\u00A0=\u00A0${lcd}</strong></div>` +
       `<div class="step"><span class="step-num">2</span>Convert:\u00A0${QuizCommon.fmtFracHTML(n1,d1)}\u00A0×\u00A0<sup>${f1}</sup>⁄<sub>${f1}</sub>\u00A0=\u00A0${QuizCommon.fmtFracHTML(conv1,lcd)}\u00A0\u00A0|\u00A0\u00A0${QuizCommon.fmtFracHTML(n2,d2)}\u00A0×\u00A0<sup>${f2}</sup>⁄<sub>${f2}</sub>\u00A0=\u00A0${QuizCommon.fmtFracHTML(conv2,lcd)}</div>` +
       `<div class="step"><span class="step-num">3</span>${word}:\u00A0${QuizCommon.fmtFracHTML(conv1,lcd)}\u00A0${sym}\u00A0${QuizCommon.fmtFracHTML(conv2,lcd)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(resN,lcd)}</div>` +
-      (needSimplify
-        ? `<div class="step"><span class="step-num">4</span>Simplify:\u00A0${QuizCommon.fmtFracHTML(resN,lcd)}\u00A0÷\u00A0${QuizCommon.gcd(resN,lcd)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(sN,sD)}</div>`
-        : '') +
+      simplificationStep(4, resN, lcd) +
       `</div></div>`
     );
   };
 
   QuizCommon.buildSameDenomSolution = function(n1, n2, d, op){
     const resN = op === 'add' ? n1 + n2 : n1 - n2;
-    const [sN, sD] = QuizCommon.simplifyFrac(resN, d);
     const sym  = op === 'add' ? '+' : '−';
     const word = op === 'add' ? 'add' : 'subtract';
-    const needSimplify = sN !== resN || sD !== d;
     return (
       `<div class="solution-box"><div class="solution-steps">` +
       `<div class="step"><span class="step-num">1</span>Same denominator — ${word} numerators:\u00A0${QuizCommon.fmtFracHTML(n1,d)}\u00A0${sym}\u00A0${QuizCommon.fmtFracHTML(n2,d)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(resN,d)}</div>` +
-      (needSimplify
-        ? `<div class="step"><span class="step-num">2</span>Simplify:\u00A0${QuizCommon.fmtFracHTML(resN,d)}\u00A0÷\u00A0${QuizCommon.gcd(resN,d)}\u00A0=\u00A0${QuizCommon.fmtFracHTML(sN,sD)}</div>`
-        : '') +
+      simplificationStep(2, resN, d) +
       `</div></div>`
     );
   };
@@ -257,9 +255,36 @@
     );
   };
 
+  // A hand starts at twelve and rotates clockwise. The hour hand advances
+  // half a degree per minute, while the minute hand advances six degrees.
+  QuizCommon.renderAnalogueClock = function({hour, minute}) {
+    if (!Number.isInteger(hour) || hour < 1 || hour > 12 ||
+        !Number.isInteger(minute) || minute < 0 || minute > 59) return '';
+    const hourAngle=(hour % 12)*30+minute/2;
+    const minuteAngle=minute*6;
+    const hourText=minute===0?'points to '+hour:'between '+hour+' and '+(hour%12+1);
+    const marker=Math.floor(minute/5);
+    const minuteText=minute%5===0?'points to '+(marker||12):'just past '+(marker||12);
+    const numbers=Array.from({length:12},(_,i)=>{
+      const n=i+1, radians=n*Math.PI/6;
+      return '<span class="clock-number" style="left:'+(50+39*Math.sin(radians)).toFixed(3)+'%;top:'+
+        (50-39*Math.cos(radians)).toFixed(3)+'%">'+n+'</span>';
+    }).join('');
+    return '<div class="analogue-clock" role="img" aria-label="Analogue clock. Hour hand '+hourText+
+      '; minute hand '+minuteText+'."><div aria-hidden="true" class="clock-face">'+numbers+
+      '<span class="clock-hand clock-hour" style="transform:rotate('+hourAngle+'deg)"></span>'+
+      '<span class="clock-hand clock-minute" style="transform:rotate('+minuteAngle+'deg)"></span>'+
+      '<span class="clock-pin"></span></div></div>';
+  };
+
   // Utility: shuffle
-  QuizCommon.shuffle = function(array){
-    for(let i=array.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[array[i],array[j]]=[array[j],array[i]];}return array;
+  QuizCommon.shuffle = function(array, random = Math.random){
+    // Each draw fixes one position and leaves the prefix available for later draws.
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
   };
 
   window.QuizCommon = QuizCommon;

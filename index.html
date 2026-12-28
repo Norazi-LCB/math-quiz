@@ -12,6 +12,16 @@
   </style>
 </head>
 <body>
-  <iframe id="mainQuizFrame" title="Math Quiz" src="multiplication_quiz_core.html" allow="autoplay"></iframe>
+  <iframe id="mainQuizFrame" title="Math Quiz" data-src="multiplication_quiz_core.html" allow="autoplay"></iframe>
+  <script>
+    // Set the source once so a deep link never starts an intermediate quiz.
+    const frame = document.getElementById('mainQuizFrame');
+    const target = new URL(frame.dataset.src, location.href);
+    const params = new URLSearchParams(location.search);
+    for (const key of ['mode', 'level']) {
+      if (params.has(key)) target.searchParams.set(key, params.get(key));
+    }
+    frame.src = target.href;
+  </script>
 </body>
 </html>

@@ -8,7 +8,15 @@
   <script>
     'use strict';
     const params = new URLSearchParams(location.search);
-    const level = (localStorage.getItem('selectedFractionLevel') || params.get('level') || 'HARD').toUpperCase();
+    let level = params.get('level');
+    if (!level) {
+      try {
+        level = localStorage.getItem('selectedFractionLevel');
+      } catch {
+        // Storage can be disabled even when navigation is allowed.
+      }
+    }
+    level = (level || 'HARD').toUpperCase();
     const target = new URL('multiplication_quiz.html', window.location.href);
     target.searchParams.set('mode', 'FRAC');
     target.searchParams.set('level', level);
