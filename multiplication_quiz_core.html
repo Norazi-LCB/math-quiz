@@ -10,6 +10,7 @@
   <script src="session.js"></script>
   <script src="storage.js"></script>
   <script src="history.js"></script>
+  <script src="quiz_view.js"></script>
   <script src="admin_view.js"></script>
   <script src="solutions.js"></script>
   <script src="questions/registry.js"></script>
@@ -412,25 +413,18 @@
       let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
       let fractionLevel = "EASY";
 
-      // Working pad helpers (restore prior behavior)
-      function clearWorkingPad() {
-        if (workingPadInputEl) workingPadInputEl.value = '';
-      }
+      const quizView = createQuizView(
+        {
+          document, setupDiv, gameDiv, resultsDiv, startBtn, scoreboardEl, questionTextEl, timerDisplay,
+          choicesDiv, feedbackEl, proceedBtn, winnerBannerEl, resultsTable,
+          workingPadToggleEl, workingPadPanelEl, workingPadInputEl
+        },
+        { requestFrame: callback => requestAnimationFrame(callback), scoreboardRound: QuizSession.scoreboardRound }
+      );
 
-      function setWorkingPadOpen(open) {
-        if (!workingPadPanelEl || !workingPadToggleEl) return;
-        workingPadPanelEl.classList.toggle('hidden', !open);
-        workingPadToggleEl.setAttribute('aria-expanded', String(open));
-        workingPadToggleEl.textContent = open ? '⌨ Hide working pad' : '⌨ Show working pad';
-        if (open) requestAnimationFrame(() => workingPadInputEl?.focus());
-      }
-
-      function updateWorkingPadVisibility(show) {
-        const pad = document.querySelector('.working-pad');
-        if (!pad) return;
-        pad.classList.toggle('hidden', !show);
-        if (!show) setWorkingPadOpen(false);
-      }
+      function clearWorkingPad() { quizView.clearWorkingPad(); }
+      function setWorkingPadOpen(open) { quizView.setWorkingPadOpen(open); }
+      function updateWorkingPadVisibility(show) { quizView.updateWorkingPadVisibility(show); }
 
       // Wire up working pad controls
       if (workingPadToggleEl) {
@@ -613,17 +607,13 @@
       }
 
       function startTimer() {
-        if (!GAME_CONFIG.showLiveTimer) {
-          timerDisplay.textContent = "–";
-        } else {
-          timerDisplay.textContent = "0.0";
-        }
+        quizView.showTime(GAME_CONFIG.showLiveTimer ? 0 : null);
         questionStartTime = performance.now();
         if (timerInterval) clearInterval(timerInterval);
         if (GAME_CONFIG.showLiveTimer) {
           timerInterval = setInterval(() => {
             const elapsed = (performance.now() - questionStartTime) / 1000;
-            timerDisplay.textContent = elapsed.toFixed(1);
+            quizView.showTime(elapsed);
           }, 100);
         }
       }
@@ -655,25 +645,7 @@
 
       function showPlayerReady() {
         const player = players[currentPlayerIndex];
-        const roundInfo = getRoundRobinInfo(player);
-        const title = roundInfo
-          ? `${player.name}'s Turn (Round ${roundInfo.round}/${roundInfo.totalRounds})`
-          : `${player.name}'s Turn Now`;
-
-        document.getElementById('gameTitle').textContent = title;
-        document.getElementById('currentTurnDisplay').textContent = title;
-        document.getElementById('currentTurnDisplay').classList.remove('hidden');
-        document.getElementById('readyText').classList.add('hidden');
-        document.getElementById('questionSection').classList.add('hidden');
-        document.querySelector('.timer').classList.add('hidden');
-        choicesDiv.classList.add('hidden');
-        document.getElementById('inputArea').classList.add('hidden');
-        feedbackEl.classList.add('hidden');
-        document.getElementById('fractionHint').classList.add('hidden');
-        proceedBtn.classList.remove('hidden');
-        // Ensure working pad is closed and cleared while showing ready/summary screens
-        try { updateWorkingPadVisibility(false); } catch (e) {}
-        try { clearWorkingPad(); } catch (e) {}
+        quizView.showPlayerReady(player, getRoundRobinInfo(player));
       }
 
       function renderScoreboard() {
@@ -683,90 +655,21 @@
         const activeIndex = getNextPlayerIndex(0);
         const currentPlayer = activeIndex === null ? null : players[activeIndex];
 
-        scoreboardEl.innerHTML = "";
-        sorted.forEach((p, index) => {
-          const rank = index + 1;
-          const div = document.createElement('div');
-          div.className = "sb-player";
-          if (currentPlayer && p.name === currentPlayer.name) {
-            div.classList.add('sb-player-current');
-          }
-
-          const nameEl = document.createElement('div');
-          nameEl.className = "sb-name";
-          nameEl.innerHTML = `<span>${p.name}</span> <span class="sb-rank-badge">#${rank}</span>`;
-
-          const ptsEl = document.createElement('div');
-          ptsEl.className = "sb-points";
-          ptsEl.textContent = `${p.points} pts`;
-
-          const metaEl = document.createElement('div');
-          metaEl.className = "sb-meta";
-          const target = getPlayerTargetQuestions(p);
-          const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
-          const roundInfo = getRoundRobinInfo(p);
-          if (roundInfo) {
-            const displayRound = QuizSession.scoreboardRound(p.questionsDone, roundInfo);
-            const maxQuestions = p.maxQuestions ?? getRoundRobinConfig().totalQuestionsPerPlayer;
-            metaEl.textContent = `Round ${displayRound}/${roundInfo.totalRounds}, Q${roundInfo.questionInRound}/${roundInfo.questionsPerRound} • Answered: ${p.questionsDone}/${maxQuestions}, Correct: ${p.score} • Avg time: ${avg}s`;
-          } else {
-            metaEl.textContent = `Answered: ${p.questionsDone}/${target}, Correct: ${p.score} • Avg time: ${avg}s`;
-          }
-
-          div.appendChild(nameEl);
-          div.appendChild(ptsEl);
-          div.appendChild(metaEl);
-
-          scoreboardEl.appendChild(div);
-        });
+        quizView.renderScoreboard(sorted, currentPlayer, p => ({
+          target: getPlayerTargetQuestions(p),
+          roundInfo: getRoundRobinInfo(p),
+          maxQuestions: p.maxQuestions ?? getRoundRobinConfig()?.totalQuestionsPerPlayer
+        }));
       }
 
       function showQuestion() {
         const player = players[currentPlayerIndex];
 
         if (QuizSession.turnComplete(player, qPerPlayer)) {
-          const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
-          const roundRobinConfig = getRoundRobinConfig();
-          const { isFinal, blockRound, nextIndex, nextRound } = QuizSession.turnSummary(
-            players, currentPlayerIndex, roundRobinConfig, qPerPlayer
-          );
-
-          let roundSummaryText = `<p>${player.name} completed all questions.</p>`;
-          if (roundRobinConfig) {
-            if (isFinal) {
-              roundSummaryText = `<p>${player.name} completed all ${roundRobinConfig.rounds} rounds (${player.maxQuestions} questions)!</p>`;
-            } else {
-              roundSummaryText = `<p>${player.name} completed Round ${blockRound} of ${roundRobinConfig.rounds}.</p>`;
-            }
-          }
-
-          document.getElementById('finishSummary').innerHTML = `
-        ${roundSummaryText}
-        <p>Points: ${player.points}</p>
-        <p>Answered: ${player.questionsDone}/${player.maxQuestions}</p>
-        <p>Correct: ${player.score}</p>
-        <p>Avg time: ${avgTime}s</p>
-      `;
-          document.getElementById('finishSummary').classList.remove('hidden');
-
-          const display = document.getElementById('currentTurnDisplay');
-          if (nextIndex !== null) {
-            const when = roundRobinConfig ? `(Round ${nextRound})` : 'Now';
-            display.textContent = `Next: ${players[nextIndex].name}'s Turn ${when}`;
-          } else {
-            display.textContent = 'Match Complete!';
-          }
-          display.classList.remove('hidden');
-          proceedBtn.classList.remove('hidden');
-          document.getElementById('questionSection').classList.add('hidden');
-          document.querySelector('.timer').classList.add('hidden');
-          choicesDiv.classList.add('hidden');
-          document.getElementById('inputArea').classList.add('hidden');
-          feedbackEl.classList.add('hidden');
-          document.getElementById('fractionHint').classList.add('hidden');
-          // Ensure working pad is hidden/cleared when a player finishes their turn
-          try { updateWorkingPadVisibility(false); } catch (e) {}
-          try { clearWorkingPad(); } catch (e) {}
+          const config = getRoundRobinConfig();
+          const summary = QuizSession.turnSummary(players, currentPlayerIndex, config, qPerPlayer);
+          const nextPlayer = summary.nextIndex === null ? null : players[summary.nextIndex];
+          quizView.showSummary(player, nextPlayer, config, summary);
           return;
         }
 
@@ -969,49 +872,10 @@
       }
 
       function endGame() {
-        gameDiv.classList.add('hidden');
-        resultsDiv.classList.remove('hidden');
-
+        quizView.showResults();
         clearGameState();
-
         const ranked = QuizSession.rankPlayers(players);
-
-        const champion = ranked[0];
-        winnerBannerEl.innerHTML =
-          `👑 <span>${champion.name}</span> is the champion! (${champion.points} pts)`;
-
-        let html = `
-      <table>
-        <thead>
-          <tr>
-            <th>Rank</th>
-            <th>Player</th>
-            <th>Pts</th>
-            <th>Correct</th>
-            <th>Questions</th>
-            <th>Avg time (s)</th>
-          </tr>
-        </thead>
-        <tbody>
-    `;
-        ranked.forEach((p, idx) => {
-          const avg = p.questionsDone
-            ? (p.totalTime / p.questionsDone).toFixed(2)
-            : "-";
-          html += `
-        <tr>
-          <td>${idx + 1}</td>
-          <td>${p.name}</td>
-          <td>${p.points}</td>
-          <td>${p.score}</td>
-          <td>${p.questionsDone}</td>
-          <td>${avg}</td>
-        </tr>
-      `;
-        });
-        html += "</tbody></table>";
-        resultsTable.innerHTML = html;
-
+        quizView.renderResults(ranked);
         saveSessionToHistory(ranked);
       }
 
@@ -1053,34 +917,25 @@
 
       // ====== Init ======
       (function init() {
-        document.getElementById('orderDisplay').textContent = "Order: " + GAME_CONFIG.players.map(p => p.name).join(" → ");
-        const currentPlayerDisplay = document.getElementById('currentPlayerDisplay');
-        currentPlayerDisplay.textContent = "Current player: " + GAME_CONFIG.players[0].name;
-
-        // Check for saved game
+        quizView.renderOrder(GAME_CONFIG.players);
         if (loadGameState()) {
-          startBtn.textContent = "Resume Game";
-          // Add new game button
-          const newGameBtn = document.createElement('button');
-          newGameBtn.textContent = "New Game";
-          newGameBtn.style.marginLeft = '10px';
+          const newGameBtn = quizView.showResume();
           newGameBtn.addEventListener('click', () => {
             clearGameState();
-            startBtn.textContent = "GO";
+            quizView.showStart();
             newGameBtn.remove();
             // Reload or reset
             location.reload();
           });
           startBtn.parentNode.appendChild(newGameBtn);
         } else {
-          startBtn.textContent = "GO";
+          quizView.showStart();
         }
 
         startBtn.addEventListener('click', () => {
           if (loadGameState()) {
             // Resume game
-            setupDiv.classList.add('hidden');
-            gameDiv.classList.remove('hidden');
+            quizView.showGame();
             showPlayerReady();
           } else {
             // New game
@@ -1092,8 +947,7 @@
               return;
             }
 
-            setupDiv.classList.add('hidden');
-            gameDiv.classList.remove('hidden');
+            quizView.showGame();
             currentPlayerIndex = 0;
             matchId = null;
             showQuestion();
@@ -1109,27 +963,21 @@
         const params = new URLSearchParams(location.search);
         const setupChoice = quizStorage.readSetup(params, currentMode);
         currentMode = setupChoice.mode;
-        document.querySelectorAll('.mode-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.mode === currentMode);
-        });
+        quizView.markSelection('mode', currentMode);
 
         // Mode listeners
         document.querySelectorAll('.mode-btn').forEach(btn => {
           btn.addEventListener('click', () => {
-            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            quizView.selectButton('mode', btn);
             currentMode = btn.dataset.mode;
             quizStorage.saveMode(currentMode);
 
             // Handle level sub-selector
-            const levelWrap = document.getElementById('fractionLevelSelection');
+            quizView.showLevels(currentMode === "FRAC");
             if (currentMode === "FRAC") {
-              levelWrap.style.display = "flex";
               // Auto-select Easy if none selected
               if (!fractionLevel) fractionLevel = "EASY";
-              updateLevelButtons();
-            } else {
-              levelWrap.style.display = "none";
+              quizView.markSelection('level', fractionLevel);
             }
           });
         });
@@ -1138,24 +986,17 @@
         document.querySelectorAll('.level-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             if (btn.disabled) return;
-            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            quizView.selectButton('level', btn);
             fractionLevel = btn.dataset.level;
             quizStorage.saveLevel(fractionLevel);
           });
         });
 
-        function updateLevelButtons() {
-          document.querySelectorAll('.level-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.level === fractionLevel);
-          });
-        }
-
         // Initialize display for saved settings
         if (currentMode === "FRAC") {
-          document.getElementById('fractionLevelSelection').style.display = "flex";
+          quizView.showLevels(true);
           fractionLevel = quizStorage.readLevel(setupChoice.levelOverride, fractionLevel);
-          updateLevelButtons();
+          quizView.markSelection('level', fractionLevel);
         }
       })();
 
@@ -1163,9 +1004,7 @@
 
       proceedBtn.addEventListener('click', () => {
         if (!document.getElementById('finishSummary').classList.contains('hidden')) {
-          document.getElementById('finishSummary').classList.add('hidden');
-          document.getElementById('scoreboard').classList.remove('hidden');
-          document.getElementById('currentTurnDisplay').classList.add('hidden');
+          quizView.hideSummary();
 
           const { nextIndex, targets } = QuizSession.advanceTurn(
             players, currentPlayerIndex, getRoundRobinConfig(), qPerPlayer
