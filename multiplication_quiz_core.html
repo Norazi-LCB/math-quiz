@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="multiplication_quiz.css">
   <script src="quiz_common.js"></script>
   <script src="advanced_fraction_engine.js"></script>
+  <script src="session.js"></script>
   <script src="questions/registry.js"></script>
   <script src="questions/arithmetic.js"></script>
   <script src="questions/missing.js"></script>
@@ -926,10 +927,7 @@
       }
 
       function getScoreMultiplier() {
-        if (currentMode === "FRAC") {
-          return FRACTION_LEVEL_CONFIG[fractionLevel]?.scoreMultiplier || 1.0;
-        }
-        return 1.0;
+        return QuizSession.scoreMultiplier(currentMode, fractionLevel, FRACTION_LEVEL_CONFIG);
       }
 
       function handleAnswer(player, chosen, correct, timeTaken, q) {
@@ -939,27 +937,13 @@
         document.getElementById('submitAnswerBtn').disabled = true;
         document.getElementById('answerInput').disabled = true;
 
-        player.questionsDone += 1;
-        player.totalTime += timeTaken;
+        const multiplier = getScoreMultiplier();
+        const outcome = QuizSession.scoreAnswer(player, chosen, correct, timeTaken, multiplier);
+        Object.assign(player, outcome.progress);
+        const advanceDelay = outcome.isCorrect ? GAME_CONFIG.autoAdvanceDelayMs : null;
 
-        let basePoints = 0;
-        let speedBonus = 0;
-        let streakBonus = 0;
-        let advanceDelay = GAME_CONFIG.autoAdvanceDelayMs;
-
-        if (chosen === correct) {
-          player.score += 1;
-          player.correctStreak += 1;
-
-          basePoints = 100;
-          speedBonus = Math.max(0, Math.round(50 - timeTaken * 5));
-          if (player.correctStreak >= 2) {
-            streakBonus = player.correctStreak * 10;
-          }
-          const multiplier = getScoreMultiplier();
-          const totalGain = Math.round((basePoints + speedBonus + streakBonus) * multiplier);
-          player.points += totalGain;
-
+        if (outcome.isCorrect) {
+          const { speedBonus, streakBonus, totalGain } = outcome;
           feedbackEl.textContent =
             `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(1)})`;
           feedbackEl.style.color = "#16a34a";
@@ -969,10 +953,6 @@
           gameDiv.classList.add('correct-flash');
           playBeepCorrect();
         } else {
-          // Wrong answer — 20 s to read the explanation
-          player.correctStreak = 0;
-          advanceDelay = null;
-
           // Detect "forgot to simplify" vs plain wrong
           const isFrac = currentMode === 'FRAC';
           const chosenVal  = parseFracVal(chosen);
