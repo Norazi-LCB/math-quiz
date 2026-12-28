@@ -37,5 +37,30 @@ const QuizSession = (() => {
     return [...entries].sort((a, b) => b.totalPoints - a.totalPoints);
   }
 
-  return { scoreMultiplier, scoreAnswer, rankPlayers, rankTotals };
+  function targetQuestions(player, fallback) {
+    return player.targetQuestions ?? fallback;
+  }
+
+  function turnComplete(player, fallback) {
+    return player.questionsDone >= targetQuestions(player, fallback);
+  }
+
+  function nextPlayerIndex(players, startAt, fallback) {
+    // Exhausting the current targets ends a block, possibly before the match ends.
+    for (let offset = 0; offset < players.length; offset++) {
+      const index = (startAt + offset) % players.length;
+      const player = players[index];
+      if (player.questionsDone < targetQuestions(player, fallback)) return index;
+    }
+    return null;
+  }
+
+  function everyoneDone(players, fallback) {
+    return players.every(p => p.questionsDone >= (p.maxQuestions ?? targetQuestions(p, fallback)));
+  }
+
+  return {
+    scoreMultiplier, scoreAnswer, rankPlayers, rankTotals,
+    targetQuestions, turnComplete, nextPlayerIndex, everyoneDone
+  };
 })();

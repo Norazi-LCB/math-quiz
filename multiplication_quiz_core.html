@@ -505,7 +505,7 @@
       }
 
       function getPlayerTargetQuestions(player) {
-        return player.targetQuestions ?? qPerPlayer;
+        return QuizSession.targetQuestions(player, qPerPlayer);
       }
 
       function getRoundRobinInfo(player) {
@@ -534,7 +534,7 @@
       }
 
       function everyoneDone() {
-        return players.every(p => p.questionsDone >= (p.maxQuestions ?? getPlayerTargetQuestions(p)));
+        return QuizSession.everyoneDone(players, qPerPlayer);
       }
 
       function fmtFrac(n, d) {
@@ -639,12 +639,7 @@
       function generateEasySimplifyQuestion() { return easyFractionQuestions.generateEasySimplifyQuestion(); }
 
       function getNextPlayerIndex(startAt) {
-        const total = players.length;
-        for (let offset = 0; offset < total; offset++) {
-          const idx = (startAt + offset) % total;
-          if (players[idx].questionsDone < getPlayerTargetQuestions(players[idx])) return idx;
-        }
-        return null;
+        return QuizSession.nextPlayerIndex(players, startAt, qPerPlayer);
       }
 
       function startTimer() {
@@ -714,9 +709,9 @@
       function renderScoreboard() {
         const sorted = QuizSession.rankPlayers(players);
 
-        // Find the current player: the one with smallest index among not finished
-        const notFinished = players.filter(p => p.questionsDone < getPlayerTargetQuestions(p));
-        const currentPlayer = notFinished.length > 0 ? notFinished.reduce((min, p) => players.indexOf(p) < players.indexOf(min) ? p : min) : null;
+        // Highlight the first unfinished player in turn order, independent of rank.
+        const activeIndex = getNextPlayerIndex(0);
+        const currentPlayer = activeIndex === null ? null : players[activeIndex];
 
         scoreboardEl.innerHTML = "";
         sorted.forEach((p, index) => {
@@ -763,12 +758,11 @@
       function showQuestion() {
         const player = players[currentPlayerIndex];
 
-        const targetQuestions = getPlayerTargetQuestions(player);
-        if (player.questionsDone >= targetQuestions) {
+        if (QuizSession.turnComplete(player, qPerPlayer)) {
           const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
           const isFinal = player.questionsDone >= player.maxQuestions;
           const roundRobinConfig = getRoundRobinConfig();
-          const questionsPerRound = roundRobinConfig ? roundRobinConfig.questionsPerRound : targetQuestions;
+          const questionsPerRound = roundRobinConfig ? roundRobinConfig.questionsPerRound : getPlayerTargetQuestions(player);
           const blockRound = Math.floor(player.questionsDone / questionsPerRound);
 
           let roundSummaryText = `<p>${player.name} completed all questions.</p>`;
@@ -789,25 +783,16 @@
       `;
           document.getElementById('finishSummary').classList.remove('hidden');
 
-          if (roundRobinConfig) {
-            const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
-            if (nextIdx !== null) {
-              const nextRoundInfo = getRoundRobinInfo(players[nextIdx]);
-              const roundNum = nextRoundInfo ? nextRoundInfo.round : blockRound;
-              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[nextIdx].name}'s Turn (Round ${roundNum})`;
-            } else if (!isFinal || players.some(p => p.questionsDone < p.maxQuestions)) {
-              const nextRoundNum = blockRound + 1;
-              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[0].name}'s Turn (Round ${nextRoundNum})`;
-            } else {
-              document.getElementById('currentTurnDisplay').textContent = `Match Complete!`;
-            }
+          const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
+          const display = document.getElementById('currentTurnDisplay');
+          if (nextIdx !== null) {
+            const nextRoundInfo = getRoundRobinInfo(players[nextIdx]);
+            const when = nextRoundInfo ? `(Round ${nextRoundInfo.round})` : 'Now';
+            display.textContent = `Next: ${players[nextIdx].name}'s Turn ${when}`;
+          } else if (roundRobinConfig && (!isFinal || players.some(p => p.questionsDone < p.maxQuestions))) {
+            display.textContent = `Next: ${players[0].name}'s Turn (Round ${blockRound + 1})`;
           } else {
-            const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
-            if (nextIdx !== null) {
-              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[nextIdx].name}'s Turn Now`;
-            } else {
-              document.getElementById('currentTurnDisplay').textContent = `Match Complete!`;
-            }
+            display.textContent = 'Match Complete!';
           }
 
           document.getElementById('currentTurnDisplay').classList.remove('hidden');
@@ -1342,39 +1327,21 @@
           document.getElementById('currentTurnDisplay').classList.add('hidden');
 
           const roundRobinConfig = getRoundRobinConfig();
-          if (roundRobinConfig) {
-            // Check if there is another player who needs to complete the current round
-            let nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
-            if (nextIndex === null) {
-              // Current round is complete for all players.
-              // Check if any player has not completed all rounds:
-              const anyNotFinished = players.some(p => p.questionsDone < (p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer));
-              if (anyNotFinished) {
-                // Advance all players' targetQuestions for the next round
-                players.forEach(p => {
-                  p.targetQuestions = Math.min(
-                    (p.targetQuestions ?? roundRobinConfig.questionsPerRound) + roundRobinConfig.questionsPerRound,
-                    p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer
-                  );
-                });
-                saveGameState();
-                // Return turn to the first player in rotation
-                nextIndex = getNextPlayerIndex(0);
-              }
+          let nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
+          if (nextIndex === null && roundRobinConfig) {
+            const anyNotFinished = players.some(p => p.questionsDone < (p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer));
+            if (anyNotFinished) {
+              players.forEach(p => {
+                p.targetQuestions = Math.min(
+                  (p.targetQuestions ?? roundRobinConfig.questionsPerRound) + roundRobinConfig.questionsPerRound,
+                  p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer
+                );
+              });
+              saveGameState();
+              nextIndex = getNextPlayerIndex(0);
             }
-
-            if (nextIndex === null) {
-              endGame();
-              return;
-            }
-
-            currentPlayerIndex = nextIndex;
-            showPlayerReady();
-            return;
           }
 
-          // Non-Hard modes: standard sequential turns
-          const nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
           if (nextIndex === null) {
             endGame();
             return;
