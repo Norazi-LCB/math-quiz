@@ -316,6 +316,7 @@ button:disabled {
   font-weight: 600;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-lg);
@@ -911,12 +912,20 @@ tr:hover td {
 
 /* Wrong-answer solution box */
 .solution-box {
+  box-sizing: border-box;
+  width: 100%;
   margin-top: 1rem;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: var(--radius-lg);
   padding: 1rem;
+  color: var(--text-main);
   text-align: left;
+}
+
+.solution-title {
+  display: block;
+  margin-bottom: 0.65rem;
 }
 
 .solution-steps {
@@ -932,6 +941,52 @@ tr:hover td {
   font-size: 0.95rem;
   color: var(--text-main);
   line-height: 1.5;
+}
+
+.step-content {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.decimal-shift-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.65rem 0;
+  padding: 0.65rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.decimal-shift-value {
+  color: var(--primary-color);
+  font-size: 1.15rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.decimal-shift-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--accent-color);
+  line-height: 1;
+}
+
+.decimal-shift-arrow > span {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.decimal-shift-arrow small {
+  margin-top: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  white-space: nowrap;
 }
 
 .step-num {
@@ -952,6 +1007,7 @@ tr:hover td {
 /* Next button after wrong answer */
 .next-btn {
   display: block;
+  align-self: center;
   margin: 1rem auto 0;
   font-size: 1rem;
   padding: 10px 28px;

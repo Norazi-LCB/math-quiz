@@ -284,13 +284,14 @@
       [rawN + 1, denominator],
       [(w1 - w2) * denominator + Math.abs(n1 - n2), denominator]
     ], 'mixed');
+    const improperResult = rawN;
     return baseQuestion(
       'subMixed', result.correct, result.options,
       `${w1} ${n1}/${denominator} − ${w2} ${n2}/${denominator} = ?`,
       [
-        `Because ${n1}/${denominator} is smaller than ${n2}/${denominator}, borrow 1 whole.`,
-        `${w1} ${n1}/${denominator} becomes ${borrowedWhole} ${borrowedNumerator}/${denominator}.`,
-        `Subtract: ${borrowedWhole - w2} ${borrowedNumerator - n2}/${denominator}.`,
+        `Convert to improper fractions: ${w1} ${n1}/${denominator} = ${improper1}/${denominator} and ${w2} ${n2}/${denominator} = ${improper2}/${denominator}.`,
+        `Subtract numerators: ${improper1} − ${improper2} = ${improperResult}.`,
+        `Keep the denominator: ${improperResult}/${denominator}.`,
         `Simplify the result to ${result.correct}.`
       ],
       { w1, n1, w2, n2, denominator }

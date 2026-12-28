@@ -31,7 +31,7 @@ It retains the four-player competition model, live timer, speed and streak bonus
 ## Files
 
 - `index.html` — unified launcher that connects the main quiz to Advanced fractions.
-- `multiplication_quiz.html` — existing multiplication, missing-number, mixed-operation and Easy/Medium fraction quiz.
+- `multiplication_quiz.html` — multiplication, missing-number, mixed-operation, a combined decimals/percentages/ratio-proportion MCQ mode, a separate algebra-basics/integers-and-order-of-operations MCQ mode (each with three rounds of five questions per player and shuffled topic families), and Easy/Medium fractions.
 - `multiplication_quiz.css` — shared visual styling.
 - `advanced_fraction_quiz.html` — redirect helper to `multiplication_quiz.html?mode=FRAC&level=HARD`.
 - `advanced_fraction_engine.js` — pure question generation, canonical formatting and validation engine.

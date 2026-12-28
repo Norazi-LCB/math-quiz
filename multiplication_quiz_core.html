@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -95,6 +95,8 @@
         <button class="mode-btn active" data-mode="MULT">✖ Multiply</button>
         <button class="mode-btn" data-mode="MISSING">🔍 Missing Number</button>
         <button class="mode-btn" data-mode="MIXED">➕➖➗ Mixed</button>
+        <button class="mode-btn" data-mode="TOPIC_MIXED">🔢 Decimals · % Percentages · ⚖️ Ratio &amp; Proportion</button>
+        <button class="mode-btn" data-mode="ALGEBRA_MIXED">🔤 Algebra Basics · ➕➖ Integers &amp; Order of Operations</button>
         <button class="mode-btn" data-mode="FRAC">🍕 Fractions</button>
       </div>
       <div id="fractionLevelSelection" class="level-selection">
@@ -285,6 +287,61 @@
         HARD: { enabled: true, scoreMultiplier: 1.3, persistentHint: false }
       };
 
+      const HARD_FRAC_CONFIG = {
+        rounds: 3,
+        questionsPerRound: 3,
+        get totalQuestionsPerPlayer() {
+          return this.rounds * this.questionsPerRound;
+        }
+      };
+
+      const TOPIC_MIXED_CONFIG = {
+        rounds: 3,
+        questionsPerRound: 5,
+        get totalQuestionsPerPlayer() {
+          return this.rounds * this.questionsPerRound;
+        }
+      };
+
+      let topicQuestionDeck = [];
+      let algebraQuestionDeck = [];
+
+      function nextMixedTopic() {
+        if (topicQuestionDeck.length === 0) {
+          topicQuestionDeck = shuffle(["DECIMAL", "PERCENT", "RATIO"]);
+        }
+        return topicQuestionDeck.pop();
+      }
+
+      function nextAlgebraTopic() {
+        if (algebraQuestionDeck.length === 0) {
+          algebraQuestionDeck = shuffle(["ALGEBRA", "INTEGER_ORDER"]);
+        }
+        return algebraQuestionDeck.pop();
+      }
+
+      function isHardFracMode() {
+        return currentMode === 'FRAC' && fractionLevel === 'HARD';
+      }
+
+      function getRoundRobinConfig() {
+        if (isHardFracMode()) return HARD_FRAC_CONFIG;
+        if (currentMode === 'TOPIC_MIXED' || currentMode === 'ALGEBRA_MIXED') return TOPIC_MIXED_CONFIG;
+        return null;
+      }
+
+      function isRoundRobinMode() {
+        return getRoundRobinConfig() !== null;
+      }
+
+      function getHardFracQuestionsPerRound() {
+        return isHardFracMode() ? HARD_FRAC_CONFIG.questionsPerRound : qPerPlayer;
+      }
+
+      function getHardFracTotalRounds() {
+        return HARD_FRAC_CONFIG.rounds;
+      }
+
       // ===========================================
 
       const setupDiv = document.getElementById('setup');
@@ -327,7 +384,7 @@
       let timerInterval = null;
       let matchId = null; // simple random id per session
 
-      let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "FRAC"
+      let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
       let fractionLevel = "EASY";
 
       // Working pad helpers (restore prior behavior)
@@ -410,6 +467,14 @@
       }
 
       function initPlayersFromConfig() {
+        const roundRobinConfig = getRoundRobinConfig();
+        const initialTarget = roundRobinConfig
+          ? roundRobinConfig.questionsPerRound
+          : qPerPlayer;
+        const maxTarget = roundRobinConfig
+          ? roundRobinConfig.totalQuestionsPerPlayer
+          : qPerPlayer;
+
         players = (GAME_CONFIG.players || []).map(p => ({
           name: p.name,
           score: 0,
@@ -417,7 +482,8 @@
           totalTime: 0,
           points: 0,       // competitive score
           correctStreak: 0, // for combo bonus
-          targetQuestions: qPerPlayer
+          targetQuestions: initialTarget,
+          maxQuestions: maxTarget
         }));
       }
 
@@ -425,8 +491,33 @@
         return player.targetQuestions ?? qPerPlayer;
       }
 
+      function getRoundRobinInfo(player) {
+        const config = getRoundRobinConfig();
+        if (!config) return null;
+        const questionsPerRound = config.questionsPerRound;
+        const totalRounds = config.rounds;
+        const maxQuestions = player.maxQuestions ?? config.totalQuestionsPerPlayer;
+        if (player.questionsDone >= maxQuestions) {
+          return {
+            round: totalRounds,
+            totalRounds,
+            questionInRound: questionsPerRound,
+            questionsPerRound
+          };
+        }
+        const completedRounds = Math.floor(player.questionsDone / questionsPerRound);
+        const round = Math.min(completedRounds + 1, totalRounds);
+        const questionInRound = (player.questionsDone % questionsPerRound) + 1;
+        return {
+          round,
+          totalRounds,
+          questionInRound,
+          questionsPerRound
+        };
+      }
+
       function everyoneDone() {
-        return players.every(p => p.questionsDone >= getPlayerTargetQuestions(p));
+        return players.every(p => p.questionsDone >= (p.maxQuestions ?? getPlayerTargetQuestions(p)));
       }
 
       function fmtFrac(n, d) {
@@ -883,6 +974,286 @@
         return elapsed;
       }
 
+      function makeNumericMcqOptions(correct, distractors, step = 1) {
+        const choices = new Set([Number(correct.toFixed(2))]);
+        distractors.forEach(value => {
+          const candidate = Number(value.toFixed(2));
+          if (choices.size < 4 && Number.isFinite(candidate) && candidate >= 0 && candidate !== correct) {
+            choices.add(candidate);
+          }
+        });
+
+        let offset = 1;
+        while (choices.size < 4) {
+          choices.add(Number((correct + step * offset).toFixed(2)));
+          if (choices.size < 4 && correct - step * offset >= 0) {
+            choices.add(Number((correct - step * offset).toFixed(2)));
+          }
+          offset++;
+        }
+        return shuffle([...choices]);
+      }
+
+      function formatDecimalHundredths(value) {
+        const whole = Math.floor(value / 100);
+        const fractional = String(value % 100).padStart(2, '0').replace(/0+$/, '');
+        return `${whole}.${fractional || '0'}`;
+      }
+
+      function formatTopicSolution(steps) {
+        return `<div class="solution-box"><strong class="solution-title">💡 Let's work it out</strong><div class="solution-steps">${steps.map((step, index) => `<div class="step"><span class="step-num">${index + 1}</span><span class="step-content">${step}</span></div>`).join('')}</div></div>`;
+      }
+
+      function formatDecimalShiftVisual(decimal, percentage) {
+        const start = decimal.toFixed(1);
+        const oneMove = (decimal * 10).toFixed(1);
+        const twoMoves = (decimal * 100).toFixed(1);
+        return `<div class="decimal-shift-visual" role="img" aria-label="${start} becomes ${oneMove}, then ${twoMoves}, as the decimal point moves right twice">
+          <span class="decimal-shift-value">${start}</span>
+          <span class="decimal-shift-arrow" aria-hidden="true"><span>→</span><small>1 place right</small></span>
+          <span class="decimal-shift-value">${oneMove}</span>
+          <span class="decimal-shift-arrow" aria-hidden="true"><span>→</span><small>1 place right</small></span>
+          <span class="decimal-shift-value">${twoMoves}</span>
+        </div>`;
+      }
+
+      function generateDecimalQuestion() {
+        const isAddition = Math.random() < 0.5;
+        let a = Math.floor(Math.random() * 999) + 1;
+        let b = Math.floor(Math.random() * 999) + 1;
+        if (!isAddition) {
+          if (a === b) b = b === 1 ? 2 : b - 1;
+          if (a < b) [a, b] = [b, a];
+        }
+
+        const result = isAddition ? a + b : a - b;
+        const correct = result / 100;
+        const operator = isAddition ? '+' : '−';
+        return {
+          correct,
+          options: makeNumericMcqOptions(correct, [
+            correct + 0.1, correct - 0.1, correct + 0.01, correct - 0.01
+          ], 0.01),
+          type: 'mcq',
+          questionText: `${formatDecimalHundredths(a)} ${operator} ${formatDecimalHundredths(b)} = ?`,
+          solution: formatTopicSolution([
+            `First, line up the decimal points. That keeps the tenths with tenths and hundredths with hundredths.`,
+            `Since both numbers have two decimal places, we can think of them as ${a} hundredths ${isAddition ? 'plus' : 'minus'} ${b} hundredths.`,
+            isAddition
+              ? `Now add from right to left. If a column makes 10 or more, trade 10 hundredths for 1 tenth, or 10 tenths for 1 whole.`
+              : `Now subtract from right to left. If a digit is too small, trade 1 tenth for 10 hundredths, or 1 whole for 10 tenths.`,
+            `That gives us ${a} ${operator} ${b} = ${result} hundredths.`,
+            `To turn hundredths back into a decimal, divide by 100: ${result} ÷ 100 = ${correct}.`
+          ])
+        };
+      }
+
+      function generatePercentQuestion() {
+        const kind = Math.floor(Math.random() * 3);
+        let correct, questionText, solutionSteps;
+
+        if (kind === 0) {
+          const percent = [10, 20, 25, 50, 75][Math.floor(Math.random() * 5)];
+          const amount = (Math.floor(Math.random() * 10) + 1) * 20;
+          correct = amount * percent / 100;
+          questionText = `${percent}% of ${amount} = ?`;
+          solutionSteps = [
+            `Percent just means “out of 100,” so ${percent}% is ${percent}/100, or ${formatDecimalHundredths(percent)} as a decimal.`,
+            `To find ${percent}% of ${amount}, multiply by that decimal: ${amount} × ${formatDecimalHundredths(percent)} = ${correct}.`,
+            `Quick check: ${correct} is ${percent} parts out of every 100 parts of ${amount}.`
+          ];
+        } else if (kind === 1) {
+          const percent = [10, 20, 25, 35, 40, 50, 60, 75, 80, 90][Math.floor(Math.random() * 10)];
+          correct = percent;
+          const decimal = formatDecimalHundredths(percent);
+          questionText = `Write ${decimal} as a percentage.`;
+          solutionSteps = [
+            `A percent is a way of saying “out of 100.” So we’ll scale ${decimal} up to an equivalent number out of 100.`,
+            `Multiply by 100. That moves the decimal point two places right:<br>${formatDecimalShiftVisual(Number(decimal), percent)}<br>${decimal} × 100 = ${correct}, so ${decimal} = ${correct}%.`,
+            `To check, change ${correct}% back to a decimal by dividing by 100. We get ${decimal} again.`
+          ];
+        } else {
+          const percent = [10, 20, 25, 50, 75][Math.floor(Math.random() * 5)];
+          const whole = (Math.floor(Math.random() * 10) + 1) * 20;
+          const part = whole * percent / 100;
+          correct = whole;
+          questionText = `${percent}% of ___ is ${part}.`;
+          solutionSteps = [
+            `Here, “of” means multiply. Let’s turn ${percent}% into a decimal first: ${percent}/100 = ${formatDecimalHundredths(percent)}.`,
+            `Now call the whole amount x. We know ${formatDecimalHundredths(percent)} × x = ${part}.`,
+            `We want x on its own, so undo “multiply by ${formatDecimalHundredths(percent)}” by dividing: ${part} ÷ ${formatDecimalHundredths(percent)} = ${whole}.`,
+            `So the whole amount is ${whole}. Check: ${formatDecimalHundredths(percent)} × ${whole} = ${part}, just as the question says.`
+          ];
+        }
+
+        return {
+          correct,
+          options: makeNumericMcqOptions(correct, [
+            correct + 1, correct - 1, correct + 10, correct * 2
+          ]),
+          type: 'mcq',
+          questionText,
+          solution: formatTopicSolution(solutionSteps)
+        };
+      }
+
+      function generateRatioQuestion() {
+        const first = Math.floor(Math.random() * 8) + 2;
+        const second = Math.floor(Math.random() * 8) + 2;
+        const scale = Math.floor(Math.random() * 7) + 2;
+        const hideFirst = Math.random() < 0.5;
+        const correct = hideFirst ? first * scale : second * scale;
+        const questionText = hideFirst
+          ? `${first}:${second} = ___:${second * scale}`
+          : `${first}:${second} = ${first * scale}:___`;
+
+        return {
+          correct,
+          options: makeNumericMcqOptions(correct, [
+            correct + 1, correct - 1, correct + 2, correct * 2
+          ]),
+          type: 'mcq',
+          questionText,
+          solution: formatTopicSolution(hideFirst
+            ? [
+              `The two ratios need to keep the same relationship, so both parts must be scaled by the same amount.`,
+              `Look at the second numbers: ${second} becomes ${second * scale}. That’s ${second} × ${scale}.`,
+              `Use that same scale factor on the first number: ${first} × ${scale} = ${correct}.`,
+              `There we go: ${first}:${second} becomes ${correct}:${second * scale}. Both parts were multiplied by ${scale}, so the ratio stays equivalent.`
+            ]
+            : [
+              `The two ratios need to keep the same relationship, so both parts must be scaled by the same amount.`,
+              `Look at the first numbers: ${first} becomes ${first * scale}. That’s ${first} × ${scale}.`,
+              `Use that same scale factor on the second number: ${second} × ${scale} = ${correct}.`,
+              `There we go: ${first}:${second} becomes ${first * scale}:${correct}. Both parts were multiplied by ${scale}, so the ratio stays equivalent.`
+            ])
+        };
+      }
+
+      function formatSignedInteger(value) {
+        return value < 0 ? `−${Math.abs(value)}` : String(value);
+      }
+
+      function generateAlgebraQuestion() {
+        const kind = Math.floor(Math.random() * 4);
+        let correct, questionText, solutionSteps;
+
+        if (kind === 0) {
+          const unknown = Math.floor(Math.random() * 19) + 2;
+          const addend = Math.floor(Math.random() * 15) + 2;
+          const total = unknown + addend;
+          correct = unknown;
+          questionText = `Solve: x + ${addend} = ${total}`;
+          solutionSteps = [
+            `We need x on its own. Since ${addend} is being added to x, undo that by subtracting ${addend} from both sides.`,
+            `x = ${total} − ${addend} = ${correct}.`,
+            `Check it in the original equation: ${correct} + ${addend} = ${total}, so it works.`
+          ];
+        } else if (kind === 1) {
+          const subtrahend = Math.floor(Math.random() * 15) + 2;
+          const correctValue = Math.floor(Math.random() * 19) + subtrahend + 2;
+          const difference = correctValue - subtrahend;
+          correct = correctValue;
+          questionText = `Solve: x − ${subtrahend} = ${difference}`;
+          solutionSteps = [
+            `We need x on its own. Since ${subtrahend} is being subtracted, undo that by adding ${subtrahend} to both sides.`,
+            `x = ${difference} + ${subtrahend} = ${correct}.`,
+            `Check: ${correct} − ${subtrahend} = ${difference}, just as the question says.`
+          ];
+        } else if (kind === 2) {
+          const factor = Math.floor(Math.random() * 8) + 2;
+          const unknown = Math.floor(Math.random() * 12) + 2;
+          const product = factor * unknown;
+          correct = unknown;
+          questionText = `Solve: ${factor}x = ${product}`;
+          solutionSteps = [
+            `${factor}x means ${factor} multiplied by x. To get x by itself, undo that multiplication by dividing both sides by ${factor}.`,
+            `x = ${product} ÷ ${factor} = ${correct}.`,
+            `Check: ${factor} × ${correct} = ${product}, so the equation balances.`
+          ];
+        } else {
+          const value = Math.floor(Math.random() * 10) + 1;
+          const coefficient = Math.floor(Math.random() * 8) + 2;
+          const constant = Math.floor(Math.random() * 15) + 2;
+          correct = coefficient * value + constant;
+          questionText = `If x = ${value}, find ${coefficient}x + ${constant}.`;
+          solutionSteps = [
+            `Substitution means replacing each x with its value. Here, x is ${value}, so ${coefficient}x + ${constant} becomes ${coefficient} × ${value} + ${constant}.`,
+            `Do the multiplication first: ${coefficient} × ${value} = ${coefficient * value}.`,
+            `Now add ${constant}: ${coefficient * value} + ${constant} = ${correct}.`
+          ];
+        }
+
+        return {
+          correct,
+          options: makeNumericMcqOptions(correct, [
+            correct + 1, correct - 1, correct + 2, correct * 2
+          ]),
+          type: 'mcq',
+          questionText,
+          solution: formatTopicSolution(solutionSteps)
+        };
+      }
+
+      function generateIntegerOrderQuestion() {
+        const kind = Math.floor(Math.random() * 4);
+        let a, b, c, correct, questionText, solutionSteps;
+
+        if (kind === 0) {
+          a = Math.floor(Math.random() * 25) - 12;
+          b = Math.floor(Math.random() * 21) - 10;
+          correct = a + b;
+          questionText = `Calculate: ${formatSignedInteger(a)} + (${formatSignedInteger(b)})`;
+          solutionSteps = [
+            `When adding integers with the same sign, add their sizes and keep the sign. With different signs, subtract the smaller size from the larger and keep the sign of the number with the larger size.`,
+            `${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(correct)}.`,
+            `A quick check: the answer's sign follows the larger-sized number when the signs differ.`
+          ];
+        } else if (kind === 1) {
+          a = Math.floor(Math.random() * 25) - 12;
+          b = Math.floor(Math.random() * 21) - 10;
+          correct = a - b;
+          questionText = `Calculate: ${formatSignedInteger(a)} − (${formatSignedInteger(b)})`;
+          solutionSteps = [
+            `Subtracting an integer is the same as adding its opposite. So ${formatSignedInteger(a)} − (${formatSignedInteger(b)}) becomes ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}).`,
+            `Now add the integers: ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}) = ${formatSignedInteger(correct)}.`,
+            `This is why subtracting a negative changes into addition.`
+          ];
+        } else if (kind === 2) {
+          a = Math.floor(Math.random() * 25) - 12;
+          b = Math.floor(Math.random() * 8) + 2;
+          c = Math.floor(Math.random() * 8) + 2;
+          correct = a + b * c;
+          questionText = `Calculate: ${formatSignedInteger(a)} + ${b} × ${c}`;
+          solutionSteps = [
+            `Order of operations says multiplication comes before addition, so do ${b} × ${c} first.`,
+            `${b} × ${c} = ${b * c}. Now add that to ${formatSignedInteger(a)}: ${formatSignedInteger(a)} + ${b * c} = ${formatSignedInteger(correct)}.`,
+            `Doing the addition first would change the expression, so the order matters.`
+          ];
+        } else {
+          a = Math.floor(Math.random() * 21) - 10;
+          b = Math.floor(Math.random() * 21) - 10;
+          c = Math.floor(Math.random() * 8) + 2;
+          correct = (a + b) * c;
+          questionText = `Calculate: (${formatSignedInteger(a)} + (${formatSignedInteger(b)})) × ${c}`;
+          solutionSteps = [
+            `Brackets come first, so add inside them: ${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(a + b)}.`,
+            `Now multiply by ${c}: ${formatSignedInteger(a + b)} × ${c} = ${formatSignedInteger(correct)}.`,
+            `The brackets tell us to finish that addition before multiplying.`
+          ];
+        }
+
+        return {
+          correct,
+          options: makeNumericMcqOptions(correct, [
+            correct + 1, correct - 1, correct + 2, correct * 2
+          ]),
+          type: 'mcq',
+          questionText,
+          solution: formatTopicSolution(solutionSteps)
+        };
+      }
+
       // Generate a math question based on currentMode
       function generateQuestion() {
         if (currentMode === "FRAC") {
@@ -890,10 +1261,21 @@
         }
 
         let mode = currentMode;
+        if (mode === "TOPIC_MIXED") {
+          mode = nextMixedTopic();
+        } else if (mode === "ALGEBRA_MIXED") {
+          mode = nextAlgebraTopic();
+        }
         if (mode === "MIXED") {
-          const types = ["ADD", "SUB", "DIV"];
+          const types = ["ADD", "SUB", "DIV", "DECIMAL", "PERCENT", "RATIO"];
           mode = types[Math.floor(Math.random() * types.length)];
         }
+
+        if (mode === "DECIMAL") return generateDecimalQuestion();
+        if (mode === "PERCENT") return generatePercentQuestion();
+        if (mode === "RATIO") return generateRatioQuestion();
+        if (mode === "ALGEBRA") return generateAlgebraQuestion();
+        if (mode === "INTEGER_ORDER") return generateIntegerOrderQuestion();
 
         if (mode === "MISSING") {
           const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
@@ -1005,8 +1387,13 @@
 
       function showPlayerReady() {
         const player = players[currentPlayerIndex];
-        document.getElementById('gameTitle').textContent = `${player.name}'s Turn Now`;
-        document.getElementById('currentTurnDisplay').textContent = `${player.name}'s Turn Now`;
+        const roundInfo = getRoundRobinInfo(player);
+        const title = roundInfo
+          ? `${player.name}'s Turn (Round ${roundInfo.round}/${roundInfo.totalRounds})`
+          : `${player.name}'s Turn Now`;
+
+        document.getElementById('gameTitle').textContent = title;
+        document.getElementById('currentTurnDisplay').textContent = title;
         document.getElementById('currentTurnDisplay').classList.remove('hidden');
         document.getElementById('readyText').classList.add('hidden');
         document.getElementById('questionSection').classList.add('hidden');
@@ -1053,7 +1440,18 @@
           metaEl.className = "sb-meta";
           const target = getPlayerTargetQuestions(p);
           const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
-          metaEl.textContent = `Correct: ${p.score}/${target} • Avg time: ${avg}s`;
+          const roundInfo = getRoundRobinInfo(p);
+          if (roundInfo) {
+            const questionsPerRound = roundInfo.questionsPerRound;
+            const completedRound = Math.floor((p.questionsDone - 1) / questionsPerRound) + 1;
+            const displayRound = p.questionsDone % questionsPerRound === 0 && p.questionsDone > 0
+              ? Math.min(completedRound + 1, roundInfo.totalRounds)
+              : roundInfo.round;
+            const maxQuestions = p.maxQuestions ?? getRoundRobinConfig().totalQuestionsPerPlayer;
+            metaEl.textContent = `Round ${displayRound}/${roundInfo.totalRounds}, Q${roundInfo.questionInRound}/${roundInfo.questionsPerRound} • Answered: ${p.questionsDone}/${maxQuestions}, Correct: ${p.score} • Avg time: ${avg}s`;
+          } else {
+            metaEl.textContent = `Answered: ${p.questionsDone}/${target}, Correct: ${p.score} • Avg time: ${avg}s`;
+          }
 
           div.appendChild(nameEl);
           div.appendChild(ptsEl);
@@ -1069,14 +1467,50 @@
         const targetQuestions = getPlayerTargetQuestions(player);
         if (player.questionsDone >= targetQuestions) {
           const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
+          const isFinal = player.questionsDone >= player.maxQuestions;
+          const roundRobinConfig = getRoundRobinConfig();
+          const questionsPerRound = roundRobinConfig ? roundRobinConfig.questionsPerRound : targetQuestions;
+          const blockRound = Math.floor(player.questionsDone / questionsPerRound);
+
+          let roundSummaryText = `<p>${player.name} completed all questions.</p>`;
+          if (roundRobinConfig) {
+            if (isFinal) {
+              roundSummaryText = `<p>${player.name} completed all ${roundRobinConfig.rounds} rounds (${player.maxQuestions} questions)!</p>`;
+            } else {
+              roundSummaryText = `<p>${player.name} completed Round ${blockRound} of ${roundRobinConfig.rounds}.</p>`;
+            }
+          }
+
           document.getElementById('finishSummary').innerHTML = `
-        <p>${player.name} finished all questions!</p>
+        ${roundSummaryText}
         <p>Points: ${player.points}</p>
-        <p>Correct: ${player.score}/${targetQuestions}</p>
+        <p>Answered: ${player.questionsDone}/${player.maxQuestions}</p>
+        <p>Correct: ${player.score}</p>
         <p>Avg time: ${avgTime}s</p>
       `;
           document.getElementById('finishSummary').classList.remove('hidden');
-          document.getElementById('currentTurnDisplay').textContent = `Next: ${players[(currentPlayerIndex + 1) % players.length].name}'s Turn Now`;
+
+          if (roundRobinConfig) {
+            const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
+            if (nextIdx !== null) {
+              const nextRoundInfo = getRoundRobinInfo(players[nextIdx]);
+              const roundNum = nextRoundInfo ? nextRoundInfo.round : blockRound;
+              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[nextIdx].name}'s Turn (Round ${roundNum})`;
+            } else if (!isFinal || players.some(p => p.questionsDone < p.maxQuestions)) {
+              const nextRoundNum = blockRound + 1;
+              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[0].name}'s Turn (Round ${nextRoundNum})`;
+            } else {
+              document.getElementById('currentTurnDisplay').textContent = `Match Complete!`;
+            }
+          } else {
+            const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
+            if (nextIdx !== null) {
+              document.getElementById('currentTurnDisplay').textContent = `Next: ${players[nextIdx].name}'s Turn Now`;
+            } else {
+              document.getElementById('currentTurnDisplay').textContent = `Match Complete!`;
+            }
+          }
+
           document.getElementById('currentTurnDisplay').classList.remove('hidden');
           proceedBtn.classList.remove('hidden');
           document.getElementById('questionSection').classList.add('hidden');
@@ -1085,17 +1519,20 @@
           document.getElementById('inputArea').classList.add('hidden');
           feedbackEl.classList.add('hidden');
           document.getElementById('fractionHint').classList.add('hidden');
-            // Ensure working pad is hidden/cleared when a player finishes their turn
-            try { updateWorkingPadVisibility(false); } catch (e) {}
-            try { clearWorkingPad(); } catch (e) {}
+          // Ensure working pad is hidden/cleared when a player finishes their turn
+          try { updateWorkingPadVisibility(false); } catch (e) {}
+          try { clearWorkingPad(); } catch (e) {}
           return;
         }
 
         renderScoreboard();
 
         const current = players[currentPlayerIndex];
+        const roundInfo = getRoundRobinInfo(current);
 
-        document.getElementById('gameTitle').textContent = 'Question';
+        document.getElementById('gameTitle').textContent = roundInfo
+          ? `Round ${roundInfo.round}/${roundInfo.totalRounds}: Question ${roundInfo.questionInRound}/${roundInfo.questionsPerRound}`
+          : 'Question';
         document.getElementById('currentTurnDisplay').classList.add('hidden');
         document.getElementById('readyText').classList.add('hidden');
         document.getElementById('questionSection').classList.remove('hidden');
@@ -1203,16 +1640,6 @@
         player.questionsDone += 1;
         player.totalTime += timeTaken;
 
-        const isHardFracRemedial = currentMode === 'FRAC'
-          && fractionLevel === 'HARD'
-          && player.questionsDone === qPerPlayer
-          && player.targetQuestions === qPerPlayer
-          && player.score <= 2;
-
-        if (isHardFracRemedial) {
-          player.targetQuestions = qPerPlayer * 4;
-        }
-
         let basePoints = 0;
         let speedBonus = 0;
         let streakBonus = 0;
@@ -1270,6 +1697,7 @@
                 : '');
           } else {
             html = `❌ Incorrect. Correct answer: <strong>${correct}</strong>`;
+            if (q?.solution) html += q.solution;
           }
 
           if (isFrac && q?.solution) html += q.solution;
@@ -1385,7 +1813,8 @@
             totalTime: p.totalTime,
             points: p.points,
             correctStreak: p.correctStreak,
-            targetQuestions: p.targetQuestions
+            targetQuestions: p.targetQuestions,
+            maxQuestions: p.maxQuestions
           }))
         };
         localStorage.setItem('currentGame', JSON.stringify(gameState));
@@ -1400,14 +1829,17 @@
             fractionLevel = gameState.fractionLevel || "EASY";
             currentPlayerIndex = gameState.currentPlayerIndex;
             qPerPlayer = gameState.qPerPlayer;
-            // Normalize: if the saved game is Fractions/HARD, ensure per-player questions is 5
-            if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
-              qPerPlayer = 5;
+            const roundRobinConfig = getRoundRobinConfig();
+            if (roundRobinConfig) {
+              qPerPlayer = roundRobinConfig.questionsPerRound;
             }
             matchId = gameState.matchId;
             players = (gameState.players || []).map(p => ({
               ...p,
-              targetQuestions: p.targetQuestions ?? qPerPlayer
+              targetQuestions: p.targetQuestions ?? qPerPlayer,
+              maxQuestions: p.maxQuestions ?? (isRoundRobinMode()
+                ? getRoundRobinConfig().totalQuestionsPerPlayer
+                : qPerPlayer)
             }));
             return true;
           }
@@ -1425,6 +1857,11 @@
         const now = new Date();
         matchId = matchId || Math.random().toString(36).slice(2, 10);
 
+        const roundRobinConfig = getRoundRobinConfig();
+        const totalQ = roundRobinConfig
+          ? roundRobinConfig.totalQuestionsPerPlayer
+          : qPerPlayer;
+
         const session = {
           id: matchId,
           timestamp: now.toISOString(),
@@ -1439,9 +1876,14 @@
             baseTables: GAME_CONFIG.baseTables,
             otherMin: GAME_CONFIG.otherMin,
             otherMax: GAME_CONFIG.otherMax,
-            qPerPlayer,
+            qPerPlayer: totalQ,
             currentMode,
-            fractionLevel
+            fractionLevel,
+            ...(roundRobinConfig ? {
+              rounds: roundRobinConfig.rounds,
+              questionsPerRound: roundRobinConfig.questionsPerRound,
+              totalQuestionsPerPlayer: roundRobinConfig.totalQuestionsPerPlayer
+            } : {})
           }
         };
 
@@ -1528,11 +1970,11 @@
             showPlayerReady();
           } else {
             // New game
-            initPlayersFromConfig();
-            // If playing Fractions at HARD level, use a shorter per-player run (5 questions)
-            qPerPlayer = (currentMode === 'FRAC' && fractionLevel === 'HARD')
-              ? 5
+            // Round-robin modes use their configured questions-per-round target.
+            qPerPlayer = isRoundRobinMode()
+              ? getRoundRobinConfig().questionsPerRound
               : GAME_CONFIG.defaultQuestionsPerPlayer;
+            initPlayersFromConfig();
 
             if (players.length === 0) {
               alert("No players defined in config.");
@@ -1624,11 +2066,46 @@
           document.getElementById('finishSummary').classList.add('hidden');
           document.getElementById('scoreboard').classList.remove('hidden');
           document.getElementById('currentTurnDisplay').classList.add('hidden');
-          currentPlayerIndex++;
-          if (currentPlayerIndex >= players.length) {
+
+          const roundRobinConfig = getRoundRobinConfig();
+          if (roundRobinConfig) {
+            // Check if there is another player who needs to complete the current round
+            let nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
+            if (nextIndex === null) {
+              // Current round is complete for all players.
+              // Check if any player has not completed all rounds:
+              const anyNotFinished = players.some(p => p.questionsDone < (p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer));
+              if (anyNotFinished) {
+                // Advance all players' targetQuestions for the next round
+                players.forEach(p => {
+                  p.targetQuestions = Math.min(
+                    (p.targetQuestions ?? roundRobinConfig.questionsPerRound) + roundRobinConfig.questionsPerRound,
+                    p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer
+                  );
+                });
+                saveGameState();
+                // Return turn to the first player in rotation
+                nextIndex = getNextPlayerIndex(0);
+              }
+            }
+
+            if (nextIndex === null) {
+              endGame();
+              return;
+            }
+
+            currentPlayerIndex = nextIndex;
+            showPlayerReady();
+            return;
+          }
+
+          // Non-Hard modes: standard sequential turns
+          const nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
+          if (nextIndex === null) {
             endGame();
             return;
           }
+          currentPlayerIndex = nextIndex;
           showPlayerReady();
         } else {
           showQuestion();
