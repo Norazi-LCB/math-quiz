@@ -1044,23 +1044,7 @@
       }
 
       function loadLeaderboard() {
-        const history = quizHistory.readMatches();
-        const totals = {};
-        history.forEach(session => {
-          session.players.forEach(p => {
-            if (!totals[p.name]) {
-              totals[p.name] = {
-                name: p.name,
-                totalPoints: 0,
-                sessions: 0
-              };
-            }
-            totals[p.name].totalPoints += p.points;
-            totals[p.name].sessions += 1;
-          });
-        });
-
-        const list = QuizSession.rankTotals(Object.values(totals));
+        const list = quizHistory.leaderboard(quizHistory.readMatches());
 
         historyList.innerHTML = "";
         if (list.length === 0) {
@@ -1316,7 +1300,7 @@
           return;
         }
 
-        const sorted = [...history].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        const sorted = quizHistory.newestFirst(history);
 
         sorted.forEach(match => {
           const date = new Date(match.timestamp).toLocaleString();
@@ -1343,35 +1327,10 @@
           return;
         }
 
-        const stats = {};
-
-        history.forEach(match => {
-          match.players.forEach((p, index) => {
-            if (!stats[p.name]) {
-              stats[p.name] = {
-                name: p.name,
-                matches: 0,
-                wins: 0,
-                totalPoints: 0,
-                totalCorrect: 0,
-                totalQuestions: 0
-              };
-            }
-            stats[p.name].matches++;
-            stats[p.name].totalPoints += p.points;
-            stats[p.name].totalCorrect += p.score;
-            stats[p.name].totalQuestions += p.questionsDone;
-            if (index === 0) stats[p.name].wins++;
-          });
-        });
-
-        const sortedStats = QuizSession.rankTotals(Object.values(stats));
+        const sortedStats = quizHistory.playerStats(history);
 
         sortedStats.forEach((p, index) => {
-          const winRate = ((p.wins / p.matches) * 100).toFixed(0) + "%";
-          const avgPts = (p.totalPoints / p.matches).toFixed(0);
-          const accuracy = p.totalQuestions ? ((p.totalCorrect / p.totalQuestions) * 100).toFixed(1) + "%" : "-";
-
+          const { winRate, avgPts, accuracy } = quizHistory.playerMetrics(p);
           const tr = document.createElement('tr');
           tr.innerHTML = `
             <td>#${index + 1}</td>
