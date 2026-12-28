@@ -35,6 +35,7 @@ the exercised behavior, not full manual acceptance on every device.
 | 9: metadata and learning | Per-player records, actual topic/level, stable identity, reload, wrong/correct records, separate history and learning clearing, storage errors. |
 | 10: Money | Every level, RM/sen, exact change, split bills, discounts, affordable quantities, fair skill coverage, independent saved difficulty and longer prompt wrapping. |
 | 11: Individual practice | Learner selection, manual topic/level, recent-error revision, correct/wrong feedback, ten-question results, abort/reload, practice evidence and unchanged competition. |
+| 12: Adaptive practice and mastery | Learner-specific starting levels, five-answer promotion/hold/demotion, fallback actual difficulty, fixed-level practice, recent mastery status and unchanged multiplayer. |
 
 ## 1. Setup (Windows PowerShell)
 
@@ -69,7 +70,7 @@ npm run test:core
 npm run test:fractions
 ```
 
-At Phase 11: 141 Node tests, 7,500 seeded money questions + 45 boundary cases
+At Phase 12: 156 Node tests, 7,500 seeded money questions + 45 boundary cases
 (within the Node tests), and 7,000 advanced fraction questions. Later phases add
 tests; use the actual totals and require zero failures.
 
@@ -117,7 +118,7 @@ npx playwright show-report
 
 View or retain the desktop report before running mobile if you need both reports;
 the next run can overwrite it. Phase 10 CI previously passed 32 Chromium tests. Phase 11 adds one browser
-regression (33 total), pending local verification.
+regression; Phase 12 adds another (34 total), pending local verification.
 
 ## 4. Manual device verification
 
@@ -155,6 +156,10 @@ origins and profiles.
 - [ ] Ten-question result, next, exit, reload and attempted answers; no competition points or history changes.
 - [ ] Targeted revision uses the selected learner’s own previous errors, actual level and skill; no-data fallback is explicit.
 - [ ] Admin counts practice attempts separately; storage failure warns without preventing practice.
+- [ ] Adaptive Money and Fractions: begin at Easy with a fresh learner, move one level up after four or five correct across three distinct skills, hold with three correct, move down after two or fewer correct.
+- [ ] Adaptive is opt-in; fixed levels, targeted revision, other topics, and competition preferences/scoring are unchanged.
+- [ ] Reload and choose the same learner and topic: recent evidence determines starting level. Has no effect on another learner.
+- [ ] Admin mastery: insufficient evidence, demonstrated (four of five correct including last two), developing after recent errors, no false credit for a missing Hard engine, hints remain visible evidence.
 - [ ] Responsive screen: no clipped prompts, overflowing choices, unusable pad or hidden buttons; test portrait/landscape.
 - [ ] Repeat on real Chromium, Firefox, Safari, Android Chrome and iOS Safari.
 

@@ -251,3 +251,35 @@ test('individual practice revises the learner’s money error without changing a
   expect(await page.evaluate(()=>practiceController.currentQuestion().meta.subtype)).toBe(rows[0].subtype);
   expect(await page.evaluate(()=>practiceController.currentQuestion().meta.difficulty)).toBe('HARD');
 });
+
+test('adaptive Money advances after five varied correct answers and leaves competition preferences alone', async ({page}) => {
+  await page.goto(core+'?mode=FRAC&level=HARD');
+  await page.evaluate(()=>localStorage.setItem('selectedFractionLevel','HARD'));
+  await page.locator('#practiceBtn').click();
+  await page.locator('#practiceLearner').selectOption('player-1');
+  await page.locator('#practiceTopic').selectOption('MONEY');
+  await page.locator('#practiceLevel').selectOption('ADAPTIVE');
+  await page.locator('#practiceStart').click();
+  const seen=new Set();
+  for(let i=0;i<5;i++){
+    await expect(page.locator('#practiceObjective')).toContainText('EASY');
+    const q=await page.evaluate(()=>practiceController.currentQuestion());
+    seen.add(q.meta.subtype);
+    await page.locator('#practiceChoices button').nth(q.options.indexOf(q.correct)).click();
+    if(i===4) await expect(page.locator('#practiceFeedback')).toContainText('Next difficulty: Medium');
+    await page.locator('#practiceNext').click();
+  }
+  expect(seen.size).toBe(5);
+  await expect(page.locator('#practiceObjective')).toContainText('MEDIUM');
+  await page.locator('#practiceExit').click();
+  await expect(page.locator('[data-mode="FRAC"]')).toHaveClass(/active/);
+  expect(await page.evaluate(()=>localStorage.getItem('selectedFractionLevel'))).toBe('HARD');
+  expect(await page.evaluate(()=>localStorage.getItem('currentGame'))).toBeNull();
+  await page.reload();
+  await page.locator('#practiceBtn').click();
+  await page.locator('#practiceLearner').selectOption('player-1');
+  await page.locator('#practiceTopic').selectOption('MONEY');
+  await page.locator('#practiceLevel').selectOption('ADAPTIVE');
+  await page.locator('#practiceStart').click();
+  await expect(page.locator('#practiceObjective')).toContainText('MEDIUM');
+});

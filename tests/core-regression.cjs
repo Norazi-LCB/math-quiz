@@ -1602,3 +1602,97 @@ test('practice numeric input ignores empty values and keeps corrupt learning dat
   get('practiceNext').click();
   assert.match(get('practiceStatus').textContent,/Question 2\/10/);
 });
+
+test('adaptive Money starts at Easy, raises to Medium after sufficient varied evidence, lowers after weak block and preserves competition', () => {
+  const {get,run,storage,savedGame,history}=quiz('MULT','EASY',legacyGame());
+  const before=JSON.stringify(savedGame());
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='MONEY';
+  get('practiceLevel').value='ADAPTIVE';
+  get('practiceStart').click();
+  const skills=new Set();
+  for(let n=0;n<10;n++){
+    const q=run('practiceController.currentQuestion()');
+    assert.equal(q.meta.topic,'MONEY');
+    assert.equal(q.meta.difficulty,n<5?'EASY':'MEDIUM');
+    if(n<5)skills.add(q.meta.subtype);
+    get('practiceChoices').children[n<5?q.options.indexOf(q.correct):q.options.findIndex(v=>v!==q.correct)].onclick();
+    get('practiceNext').click();
+  }
+  assert.equal(skills.size,5);
+  assert.match(get('practiceStatus').textContent,/5\/10/);
+  assert.match(get('practiceStatus').textContent,/Easy/i);
+  assert.equal(JSON.stringify(savedGame()),before);
+  assert.deepEqual(history(),[]);
+  assert.ok(progressRows(storage).every(r=>r.source==='practice'));
+});
+
+test('adaptive Hard fraction fallback does not masquerade as Hard evidence or crash practice', () => {
+  const {page,get,run,storage}=quiz('MULT');
+  // Qualifying evidence at the two lower levels, from real generators.
+  run(`for (const level of ['EASY','MEDIUM']) {
+    for(let i=0;i<5;i++){
+      const subtype=(level==='EASY'?['identify','equivalent','compare','simplify']:['addSame','subSame','addDiff','subDiff','compare'])[i%(level==='EASY'?4:5)];
+      quizAssessment.record({matchId:'seed-'+level,playerId:'player-1',name:'Learner',mode:'FRAC',questionNumber:i+1,
+        meta:{topic:'FRAC',subtype,difficulty:level,learningObjective:'Test',answerFormat:'mcq'},
+        prompt:'Example',chosen:'1/2',correct:'1/2',isCorrect:true,seconds:2,hintShown:false});
+    }
+  }`);
+  page.AdvancedFractionEngine=undefined;
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='FRAC';
+  get('practiceLevel').value='ADAPTIVE';
+  get('practiceStart').click();
+  const q=run('practiceController.currentQuestion()');
+  assert.equal(q.meta.difficulty,'MEDIUM');
+  assert.match(get('practiceObjective').textContent,/unavailable/i);
+  get('practiceChoices').children[q.options.indexOf(q.correct)].onclick();
+  assert.equal(progressRows(storage).at(-1).difficulty,'MEDIUM');
+});
+
+test('mastery display estimates recent concrete skill evidence without changing historical accuracy', () => {
+  const {run,get}=quiz('MULT');
+  run(`for(let i=0;i<6;i++) quizAssessment.record({
+    matchId:'mastery',playerId:'player-1',name:'Learner',mode:'MULT',questionNumber:i+1,
+    meta:{topic:'MULT',subtype:'multiply',difficulty:'EASY',learningObjective:'Multiply',answerFormat:'mcq'},
+    prompt:'2 × 3',chosen:i===0?5:6,correct:6,isCorrect:i!==0,seconds:2,hintShown:i===1
+  })`);
+  const skill=run('quizAssessment.summary()[0].skills[0]');
+  assert.equal(skill.attempts,6);
+  assert.equal(skill.correct,5);
+  assert.equal(skill.mastery.status,'demonstrated');
+  assert.equal(skill.mastery.count,5);
+  run('renderLearningProgress()');
+  assert.match(get('learningProgress').innerHTML,/Demonstrated/i);
+});
+
+test('fixed-topic practice ignores Adaptive and records its real level without unrelated-skill warning', () => {
+  const {get,run,storage}=quiz('MULT');
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='MISSING';
+  get('practiceLevel').value='ADAPTIVE';
+  get('practiceStart').click();
+  const q=run('practiceController.currentQuestion()');
+  assert.equal(q.meta.difficulty,'MEDIUM');
+  assert.doesNotMatch(get('practiceObjective').textContent,/unavailable|Adaptive practice/);
+  get('practiceChoices').children[q.options.indexOf(q.correct)].onclick();
+  assert.equal(progressRows(storage)[0].difficulty,'MEDIUM');
+});
+
+test('adaptive practice starts safely with corrupt learning and does not overwrite it', () => {
+  const {get,run,storage}=quiz('MULT','EASY',undefined,{[progressKey]:'broken'});
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='MONEY';
+  get('practiceLevel').value='ADAPTIVE';
+  get('practiceStart').click();
+  const q=run('practiceController.currentQuestion()');
+  assert.equal(q.meta.difficulty,'EASY');
+  assert.match(get('practiceObjective').textContent,/Learning records unavailable/);
+  get('practiceChoices').children[q.options.indexOf(q.correct)].onclick();
+  assert.ok(!get('practiceNext').classList.contains('hidden'));
+  assert.equal(storage.get(progressKey),'broken');
+});

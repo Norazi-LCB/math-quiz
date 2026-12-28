@@ -158,12 +158,14 @@ function createAdminView(
     content.innerHTML = summary.map(player => `
       <h3>${escapeHtml(player.name)}</h3>
       <table><thead><tr><th>Skill</th><th>Level</th><th>Correct / attempts</th>
-        <th>Accuracy</th><th>Avg sec</th><th>Hint shown</th><th>Practice attempts</th></tr></thead>
+        <th>Accuracy</th><th>Avg sec</th><th>Hint shown</th><th>Practice attempts</th><th>Recent mastery evidence</th></tr></thead>
       <tbody>${player.skills.map(skill => `<tr>
         <td>${escapeHtml(skill.topic)} · ${escapeHtml(skill.learningObjective)}</td>
         <td>${escapeHtml(skill.difficulty)}</td><td>${skill.correct}/${skill.attempts}</td>
         <td>${(skill.accuracy * 100).toFixed(0)}%</td><td>${skill.averageSeconds.toFixed(1)}</td>
-        <td>${skill.hintsShown}/${skill.attempts}</td><td>${skill.practiceAttempts}</td></tr>`).join('')}</tbody></table>`).join('');
+        <td>${skill.hintsShown}/${skill.attempts}</td><td>${skill.practiceAttempts}</td><td>${skill.mastery ? ({
+          building:'Building evidence',developing:'Developing',demonstrated:'Demonstrated'
+        })[skill.mastery.status]+' ('+skill.mastery.correct+'/'+skill.mastery.count+'; hints '+skill.mastery.hintsShown+'/'+skill.mastery.count+')' : 'Not assessed'}</td></tr>`).join('')}</tbody></table>`).join('');
   }
 
   return {

@@ -28,11 +28,16 @@ function drawPracticeQuestion(target, generate) {
     const m=question.meta;
     if (m?.topic===target.topic && m.difficulty===target.difficulty &&
         (!target.subtype || m.subtype===target.subtype)) return {question,matched:true};
+    // The Hard engine explicitly fell back. Redrawing it cannot restore it.
+    if (target.topic==='FRAC' && target.difficulty==='HARD' &&
+        m?.topic==='FRAC' && m.difficulty==='MEDIUM') return {question,matched:false};
   }
   return {question,matched:false};
 }
 
-function createPracticeController({document,roster,readAttempts,record,generate,format,escapeHtml,renderVisual,now,newId}) {
+function levelName(level) { return level.charAt(0)+level.slice(1).toLowerCase(); }
+
+function createPracticeController({document,roster,readAttempts,record,generate,skillPool,format,escapeHtml,renderVisual,now,newId}) {
   const get=id=>document.getElementById(id);
   const show=(id,visible)=>get(id).classList.toggle('hidden',!visible);
   let session=null;
@@ -63,17 +68,19 @@ function createPracticeController({document,roster,readAttempts,record,generate,
     const topic=get('practiceTopic').value;
     const level=get('practiceLevel').value;
     if (!learner || (topic!=='REVISION'&&!PRACTICE_TOPICS.includes(topic))) return;
-    const rows=topic==='REVISION'?readAttempts():[];
+    const adaptive=level==='ADAPTIVE' && ['FRAC','MONEY'].includes(topic);
+    const rows=topic==='REVISION'||adaptive?readAttempts():[];
     let targets=topic==='REVISION'&&rows?planPracticeRevision(rows,learner.id):[];
     const noRevision=topic==='REVISION'&&!targets.length;
     if (!targets.length) {
       const fallback=noRevision?'MULT':topic;
       const difficulty=['FRAC','MONEY'].includes(fallback)
-        ? (PRACTICE_LEVELS.includes(level)?level:'EASY')
-        : ['MULT','ADD','SUB','DIV','MISSING'].includes(fallback)?'EASY':'MEDIUM';
+        ? (adaptive?adaptiveStartLevel(rows||[],learner.id,topic):PRACTICE_LEVELS.includes(level)?level:'EASY')
+        : ['MULT','ADD','SUB','DIV'].includes(fallback)?'EASY':'MEDIUM';
       targets=[{topic:fallback,difficulty}];
     }
-    session={learner,targets,noRevision,unavailable:rows===null,id:newId(),answered:0,correct:0};
+    session={learner,targets,noRevision,unavailable:rows===null,id:newId(),answered:0,correct:0,
+      adaptive,topic,level:targets[0].difficulty,recent:[],fallbackSeen:false};
     show('practiceSetup',false); show('practiceQuestionArea',true);
     next();
   }
@@ -81,19 +88,30 @@ function createPracticeController({document,roster,readAttempts,record,generate,
   function next() {
     if (!session || (current&&!current.answered)) return;
     if (session.answered===10) {
-      get('practiceStatus').textContent=`Practice complete: ${session.correct}/10 correct.`;
+      get('practiceStatus').textContent=`Practice complete: ${session.correct}/10 correct.`+
+        (session.adaptive?' Next suggested level: '+levelName(session.level)+'.':'')+
+        (session.fallbackSeen?' Some requested levels were unavailable; actual levels were recorded.':'');
       current=null; session=null;
       show('practiceQuestionArea',false); show('practiceSetup',true);
       return;
     }
-    const target=session.targets[session.answered%session.targets.length];
+    let target=session.targets[session.answered%session.targets.length];
+    if (session.adaptive) {
+      // Cycle through the current level's skills; one easy subskill alone
+      // cannot supply all the evidence required to promote the learner.
+      const pool=skillPool(session.topic,session.level);
+      target={topic:session.topic,difficulty:session.level,subtype:pool.length?pool[session.answered%pool.length]:undefined};
+    }
     const {question:q,matched}=drawPracticeQuestion(target,generate);
+    if (session.adaptive && q.meta.difficulty!==target.difficulty) session.fallbackSeen=true;
     const visual=renderVisual(q);
     const slot={q,started:now(),answered:false,hintShown:Boolean(visual)};
     current=slot;
     get('practiceStatus').textContent=`Question ${session.answered+1}/10`;
     get('practiceObjective').textContent=q.meta.learningObjective + ' · ' + q.meta.difficulty +
-      (session.unavailable?' · Learning records unavailable; practising multiplication.':session.noRevision?' · No recent errors recorded; practising multiplication.':!matched?' · Related skill (requested skill unavailable).':'');
+      (session.adaptive?' · Adaptive practice':'')+
+      (session.unavailable?(session.adaptive?' · Learning records unavailable; started at Easy.':' · Learning records unavailable; practising multiplication.'):session.noRevision?' · No recent errors recorded; practising multiplication.':'')+
+      (!matched?' · Related skill (requested skill unavailable).':'');
     get('practicePrompt').innerHTML=format(q.questionText??`${q.a} ${q.operator} ${q.b} = ?`);
     get('practiceVisual').innerHTML=visual;
     get('practiceChoices').innerHTML='';
@@ -135,9 +153,20 @@ function createPracticeController({document,roster,readAttempts,record,generate,
       seconds:Math.max(0,(now()-slot.started)/1000),hintShown:slot.hintShown});
     get('practiceChoices').querySelectorAll('button').forEach(b=>b.disabled=true);
     get('practiceInput').disabled=true; get('practiceSubmit').disabled=true;
+    let levelChange='';
+    if (session.adaptive && q.meta.topic===session.topic && q.meta.difficulty===session.level) {
+      session.recent.push({playerId:session.learner.id,topic:q.meta.topic,difficulty:q.meta.difficulty,
+        subtype:q.meta.subtype,isCorrect:ok});
+      if (session.recent.length===5) {
+        const previous=session.level;
+        session.level=adaptiveNextLevel(previous,session.recent);
+        session.recent=[];
+        if (previous!==session.level) levelChange=' Next difficulty: '+levelName(session.level)+'.';
+      }
+    }
     const solution=q.solution || (q.solutionSteps?.length
       ? '<ol>'+q.solutionSteps.map(s=>'<li>'+escapeHtml(s)+'</li>').join('')+'</ol>':'');
-    get('practiceFeedback').innerHTML=(ok?'Correct!':'Keep practising. Correct answer: '+format(q.correct))+solution;
+    get('practiceFeedback').innerHTML=(ok?'Correct!':'Keep practising. Correct answer: '+format(q.correct))+levelChange+solution;
     show('practiceNext',true);
     get('practiceNext').focus();
   }

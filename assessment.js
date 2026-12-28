@@ -50,7 +50,8 @@ function createQuizAssessment({readLearning,writeLearning,clearLearning},
   }
   function summary() {
     const players=new Map();
-    for(const r of list()) {
+    const rows=list();
+    for(const r of rows) {
       if(!players.has(r.playerId)) players.set(r.playerId,{playerId:r.playerId,name:r.name,skills:new Map()});
       const player=players.get(r.playerId);
       player.name=r.name;
@@ -69,8 +70,12 @@ function createQuizAssessment({readLearning,writeLearning,clearLearning},
       skill.lastAnsweredAt=r.answeredAt;
       if(r.misconception) skill.misconceptions[r.misconception]=(skill.misconceptions[r.misconception]||0)+1;
     }
-    return Array.from(players.values(),p=>({playerId:p.playerId,name:p.name,
-      skills:Array.from(p.skills.values(),s=>({...s,accuracy:s.correct/s.attempts,averageSeconds:s.totalSeconds/s.attempts}))}));
+    return Array.from(players.values(),p=>{
+      const mastery=new Map(practiceMastery(rows,p.playerId).map(item=>[JSON.stringify([item.topic,item.subtype,item.difficulty]),item]));
+      return {playerId:p.playerId,name:p.name,skills:Array.from(p.skills,([key,s])=>({
+        ...s,accuracy:s.correct/s.attempts,averageSeconds:s.totalSeconds/s.attempts,mastery:mastery.get(key)
+      }))};
+    });
   }
   return {list,record,summary,clear:clearLearning};
 }

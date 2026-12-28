@@ -26,7 +26,8 @@ the requested difficulty. With no recent recorded errors, use multiplication;
 if the journal cannot be read, report that explicitly.
 
 This is a simple, transparent revision heuristic, not automatic mastery
-certification or adaptive level promotion. No cross-device sync, paid AI
+certification or adaptive level promotion. [Phase 12 Adaptive](ADAPTIVE_MASTERY.md)
+is a separate opt-in practice option. No cross-device sync, paid AI
 service, or new dependency. Practice uses the same answer equality rules and
 fraction visuals as the competition; existing worked steps are shown where
 available, otherwise the correct answer is shown. The selected topic/level is

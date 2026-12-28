@@ -12,6 +12,7 @@
   <script src="history.js"></script>
   <script src="assessment.js"></script>
   <script src="practice.js"></script>
+  <script src="adaptive.js"></script>
   <script src="quiz_view.js"></script>
   <script src="admin_view.js"></script>
   <script src="solutions.js"></script>
@@ -157,7 +158,8 @@
           <option value="FRAC">Fractions</option><option value="MONEY">Money (RM)</option>
         </select>
         <label for="practiceLevel">Difficulty (Fractions and Money only)</label>
-        <select id="practiceLevel"><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select>
+        <select id="practiceLevel"><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option><option value="ADAPTIVE">Adaptive</option></select>
+        <p>Adaptive uses recent answers to adjust Fractions or Money difficulty after five eligible answers.</p>
         <button type="button" id="practiceStart">Start 10 questions</button>
       </div>
       <div id="practiceQuestionArea" class="hidden">
@@ -300,7 +302,7 @@
       </div>
 
       <div class="tab-content" id="tab-learning">
-        <p>Latest 1,000 answered questions per learner on this device. Accuracy includes answers with visual hints.</p>
+        <p>Latest 1,000 answered questions per learner on this device. Accuracy includes answers with visual hints. Mastery estimates the most recent five answers for a skill. Demonstrated means at least four correct including the last two; hints may have been shown. It is not a certification.</p>
         <div id="learningProgress" class="table-container"></div>
         <button id="clearLearningBtn" type="button" class="secondary-btn">Clear learning records</button>
       </div>

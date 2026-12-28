@@ -213,12 +213,12 @@ function generateMediumMixedToImproperQuestion() { return mediumFractionQuestion
 function generateMediumFractionQuestion() { return mediumFractionQuestions.generateMediumFractionQuestion(); }
 
 // Fraction Generators
-function generateFractionQuestion(level) {
+function generateFractionQuestion(level, subtype) {
   // Delegate to the advanced engine for HARD level when available
   if (level === "HARD") {
     if (window.AdvancedFractionEngine && typeof window.AdvancedFractionEngine.generateQuestion === 'function') {
       try {
-        return window.AdvancedFractionEngine.generateQuestion();
+        return window.AdvancedFractionEngine.generateQuestion(subtype);
       } catch (e) {
         console.error('AdvancedFractionEngine failed, falling back:', e);
       }
@@ -756,12 +756,31 @@ function bindResultControls() {
 })();
 
 // Individual practice uses the same generators but no competitive session state.
+const fractionPracticeRoutes={
+  EASY:{identify:generateEasyIdentifyQuestion,equivalent:generateEasyEquivalentQuestion,
+    compare:generateEasyCompareQuestion,simplify:generateEasySimplifyQuestion},
+  MEDIUM:{addSame:generateMediumAddSameQuestion,subSame:generateMediumSubSameQuestion,
+    addDiff:generateMediumAddDiffQuestion,subDiff:generateMediumSubDiffQuestion,
+    compare:generateMediumCompareQuestion,mixedToImproper:generateMediumMixedToImproperQuestion}
+};
 const practiceController = createPracticeController({
   document, roster: QuizSession.createPlayers(GAME_CONFIG.players,null,GAME_CONFIG.defaultQuestionsPerPlayer),
   readAttempts: () => tryLearning(() => quizAssessment.list(),null),
   record: row => tryLearning(() => quizAssessment.record(row),false),
+  skillPool: (topic,level) => {
+    if (topic==='MONEY') return moneyQuestions.subtypes(level);
+    if (level==='HARD') return window.AdvancedFractionEngine?.SUBTYPES || [];
+    return Object.keys(fractionPracticeRoutes[level]);
+  },
   generate: target => {
-    if (target.topic==='FRAC') return generateFractionQuestion(target.difficulty);
+    if (target.topic==='FRAC') {
+      if (target.difficulty==='HARD') {
+        const subtype=window.AdvancedFractionEngine?.SUBTYPES?.includes(target.subtype)?target.subtype:undefined;
+        return generateFractionQuestion('HARD',subtype);
+      }
+      const routes=fractionPracticeRoutes[target.difficulty];
+      return routes&&Object.hasOwn(routes,target.subtype)?routes[target.subtype]():generateFractionQuestion(target.difficulty);
+    }
     if (target.topic==='MONEY') {
       const subtype=moneyQuestions.subtypes(target.difficulty).includes(target.subtype)?target.subtype:undefined;
       return generateMoneyQuestion(target.difficulty,subtype);

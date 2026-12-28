@@ -44,7 +44,7 @@ Admin > Learning Progress shows per-player counts, accuracy and mean response
 time grouped by (topic, subtype, difficulty), plus the number of questions with
 a visible hint. The summary API also counts correct hinted and unhinted answers
 and known misconception tags. A visible hint is evidence of availability,
-not proof of assistance. There is no mastery threshold or adaptive scheduling yet.
+not proof of assistance. [Phase 12](ADAPTIVE_MASTERY.md) adds recent mastery status and optional adaptive practice; the original accuracy counts remain unchanged.
 
 Keep stable player IDs when renaming or reordering learners. Legacy saves without
 IDs join the configured roster when names match unambiguously, or remain legacy
@@ -76,4 +76,4 @@ retained slots; expired records are unavailable for analysis.
 
 [Phase 10 Money & Real-World Word Problems](MONEY_MODULE.md) uses the same contract.
 [Individual practice and targeted revision (Phase 11)](PRACTICE_MODULE.md) also uses this journal.
-Adaptive difficulty and richer mastery analytics remain later phases.
+[Phase 12 adaptive difficulty and recent mastery evidence](ADAPTIVE_MASTERY.md) derive from the same journal.
