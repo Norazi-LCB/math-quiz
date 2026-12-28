@@ -101,7 +101,8 @@ function quiz(mode, level = 'EASY', saved, initial = {}, storageOverride) {
 
 // Baselines include the Phase 8 decimal, integer and fraction corrections.
 // Each digest includes answer types, option order, visuals,
-// solution markup, solution data/steps and metadata, as well as the prompts.
+// solution markup, solution data/steps and original fraction metadata, plus prompts.
+// Phase 9 adds metadata tested separately; preserve the exact Phase 8 streams.
 const streams = {
   'MULT': 'bd3971876907167658def6ead0723c6740eac59eb3fa9a86c153b20d824169e8',
   'ADD': '4e215d3e3ad790dbc778e0d81550f59cbdc195eb86c430e1ba5ef60dd9c9c5dd',
@@ -130,7 +131,16 @@ for (const [route, expected] of Object.entries(streams)) {
       else assert.equal(q.type, 'input');
       if (route.startsWith('FRAC/')) assert.equal('FRAC/' + q.meta.level, route);
     }
-    const actual = createHash('sha256').update(JSON.stringify(questions)).digest('hex');
+    for (const q of questions) {
+      assert.ok(q.meta.topic && q.meta.subtype && q.meta.learningObjective);
+      assert.ok(['EASY', 'MEDIUM', 'HARD'].includes(q.meta.difficulty));
+      assert.equal(q.meta.answerFormat, q.type);
+    }
+    const originalFields = questions.map(({meta, ...q}) => {
+      if (meta.mode === 'FRAC') q.meta = {mode: meta.mode, level: meta.level, subtype: meta.subtype};
+      return q;
+    });
+    const actual = createHash('sha256').update(JSON.stringify(originalFields)).digest('hex');
     assert.equal(actual, expected);
   });
 }
@@ -1183,4 +1193,198 @@ test('a pre-ID match acquires its ID on resume and keeps it on the next reload',
   const second = quiz('MULT', 'EASY', upgraded);
   second.get('startBtn').click();
   assert.equal(second.run('matchId'), upgraded.matchId);
+});
+
+// Phase 9 — question-level learning evidence is independent of match history.
+const progressKey = 'mathQuizLearningV1';
+function answerFixture(correct = true) {
+  const q = { type: 'mcq', questionText: '2 × 3', correct: 6, options: [5,6,7,8],
+    meta: { topic: 'MULT', subtype: 'multiply', difficulty: 'EASY', learningObjective:'Recall multiplication facts', answerFormat: 'mcq' } };
+  return {q, index: correct ? 1 : 0};
+}
+function progressRows(storage) {
+  return JSON.parse(storage.get(progressKey) ?? '{"version":1,"attempts":[]}').attempts;
+}
+
+test('learning attempts record actual delivered skill, correctness, time and stable learner identity before match completion', () => {
+  const {page,run,get,storage,savedGame,advance} = quiz('MULT');
+  const {q} = answerFixture();
+  page.generateQuestion = () => q;
+  get('startBtn').click();
+  page.performance.now = () => 2100;
+  get('choices').children[1].onclick();
+  let rows = progressRows(storage);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].playerId, 'player-1');
+  assert.equal(rows[0].matchId, savedGame().matchId);
+  assert.equal(rows[0].questionNumber, 1);
+  assert.equal(rows[0].topic, 'MULT');
+  assert.equal(rows[0].subtype, 'multiply');
+  assert.equal(rows[0].difficulty, 'EASY');
+  assert.equal(rows[0].isCorrect, true);
+  assert.equal(rows[0].seconds, 2);
+  assert.equal(rows[0].hintShown, false);
+  assert.equal(rows[0].chosen, 6);
+  assert.equal(rows[0].correct, 6);
+  assert.equal(rows[0].mode, 'MULT');
+  assert.ok(Number.isFinite(Date.parse(rows[0].answeredAt)));
+  assert.equal(storage.has(historyKey), false);
+  advance();
+  get('choices').children[0].onclick();
+  rows = progressRows(storage);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].isCorrect, false);
+  assert.equal(rows[1].questionNumber, 2);
+  const summary = run('quizAssessment.summary()');
+  assert.equal(summary[0].skills[0].attempts, 2);
+  assert.equal(summary[0].skills[0].correct, 1);
+  assert.equal(summary[0].skills[0].accuracy, 0.5);
+  assert.equal(summary[0].skills[0].averageSeconds, 1);
+});
+
+test('learning records are idempotent across stale callbacks and replay of a saved question number', () => {
+  const {page,get,storage,savedGame,advance} = quiz('MULT');
+  page.generateQuestion = () => answerFixture().q;
+  get('startBtn').click();
+  page.saveGameState();
+  const before = savedGame();
+  const stale = get('choices').children[1].onclick;
+  stale(); stale();
+  assert.equal(savedGame().players[0].questionsDone, 1);
+  assert.equal(progressRows(storage).length, 1);
+  advance();
+  stale(); // old button after render
+  assert.equal(savedGame().players[0].questionsDone, 1);
+  const resumed = quiz('MULT','EASY',before,Object.fromEntries(storage));
+  resumed.page.generateQuestion = () => answerFixture().q;
+  resumed.get('startBtn').click();
+  resumed.get('proceedBtn').click();
+  resumed.get('choices').children[1].onclick();
+  assert.equal(progressRows(resumed.storage).length, 1);
+});
+
+test('per-player summaries separate namesakes and skill levels and include visible hints and known misconceptions', () => {
+  const {page,run,get,storage} = quiz('FRAC','EASY');
+  run("GAME_CONFIG.players = [{id:'a',name:'Alex'},{id:'b',name:'Alex'}]");
+  let q = {type:'mcq', questionText:'Which fraction?',correct:'1/2',options:['1/2','1/3'],
+    visual:{kind:'pie',numerator:1,denominator:2},
+    meta:{topic:'FRAC',subtype:'identify',difficulty:'EASY',learningObjective:'Identify fractions',answerFormat:'mcq', level:'EASY',distractors:[{answer:'1/3',misconception:'wrongDenominator'}]}};
+  page.generateQuestion = () => q;
+  get('startBtn').click();
+  get('choices').children[1].onclick();
+  run('currentPlayerIndex = 1; showQuestion()');
+  get('choices').children[0].onclick();
+  const rows=progressRows(storage);
+  assert.deepEqual(rows.map(r=>r.playerId),['a','b']);
+  assert.equal(rows[0].hintShown,true);
+  assert.equal(rows[0].misconception,'wrongDenominator');
+  const result=run('quizAssessment.summary()');
+  assert.equal(result.length,2);
+  assert.equal(result[0].skills[0].accuracy,0);
+  assert.equal(result[1].skills[0].accuracy,1);
+});
+
+test('corrupt learning history is preserved and warning does not halt gameplay', () => {
+  const {page,get,storage,savedGame,advance} = quiz('MULT','EASY',undefined,{[progressKey]:'{broken'});
+  page.generateQuestion = () => answerFixture().q;
+  get('startBtn').click();
+  get('choices').children[1].onclick();
+  assert.equal(storage.get(progressKey),'{broken');
+  assert.equal(savedGame().players[0].score,1);
+  assert.equal(get('learningWarning').classList.contains('hidden'),false);
+  advance();
+  assert.equal(get('choices').children.length,4);
+});
+
+test('progress tab shows learning evidence and can clear only that evidence', () => {
+  const {page,run,get,storage}=quiz('MULT');
+  page.generateQuestion = () => answerFixture().q;
+  get('startBtn').click();
+  get('choices').children[1].onclick();
+  storage.set(historyKey,'[]');
+  page.renderLearningProgress();
+  assert.match(get('learningProgress').innerHTML,/Nur Adiva/);
+  assert.match(get('learningProgress').innerHTML,/MULT/);
+  assert.match(get('learningProgress').innerHTML,/100%/);
+  page.confirm=()=>false;
+  get('clearLearningBtn').click();
+  assert.equal(progressRows(storage).length,1);
+  page.confirm=()=>true;
+  get('clearLearningBtn').click();
+  assert.equal(progressRows(storage).length,0);
+  assert.equal(storage.get(historyKey),'[]');
+  assert.ok(storage.has('currentGame'));
+  assert.match(get('learningProgress').innerHTML,/No learning attempts/);
+});
+
+test('legacy history is not invented as topic mastery data', () => {
+  const {page,get}=quiz('MULT','EASY',undefined,{[historyKey]:JSON.stringify([{players:[{name:'Nur Adiva',score:7,points:1000,questionsDone:7}]}])});
+  page.renderLearningProgress();
+  assert.match(get('learningProgress').innerHTML,/No learning attempts/);
+});
+
+test('assessment retains a bounded window per learner and deduplicates answer slots', () => {
+  const { run } = quiz('MULT');
+  const result = run(`(() => {
+    let raw = null;
+    const a = createQuizAssessment({readLearning:()=>raw,writeLearning:v=>{raw=v},clearLearning:()=>{raw=null}},
+      {now:()=>new Date('2026-12-28T00:00:00Z'),maxAttemptsPerPlayer:2});
+    const f = {matchId:'m',name:'A',mode:'MULT',questionNumber:1,playerId:'a',
+      meta:{topic:'MULT',subtype:'multiply',difficulty:'EASY',learningObjective:'Recall facts',answerFormat:'mcq'},
+      prompt:'2 × 3',chosen:6,correct:6,isCorrect:true,seconds:3,hintShown:false};
+    a.record(f); a.record({...f,playerId:'b',name:'B'});
+    a.record({...f,questionNumber:2,isCorrect:false,chosen:5});
+    a.record({...f,questionNumber:3,seconds:5,hintShown:true});
+    a.record({...f,questionNumber:3,seconds:9});
+    return {rows:a.list(),skill:a.summary().find(p=>p.playerId==='a').skills[0]};
+  })()`);
+  assert.equal(result.rows.length,3);
+  assert.equal(result.skill.attempts,2);
+  assert.equal(result.skill.correct,1);
+  assert.equal(result.skill.averageSeconds,4);
+  assert.equal(result.skill.hintedCorrect,1);
+  assert.equal(result.skill.unhintedCorrect,0);
+  assert.equal(result.rows[0].prompt,'2 × 3');
+});
+
+test('Hard fallback evidence records the actual Medium skill', () => {
+  const {page,get,storage}=quiz('FRAC','HARD');
+  page.AdvancedFractionEngine=undefined;
+  const generate=page.generateQuestion;
+  let q;
+  page.generateQuestion=()=> (q=generate());
+  get('startBtn').click();
+  get('choices').children[q.options.indexOf(q.correct)].onclick();
+  const [row]=progressRows(storage);
+  assert.equal(row.mode,'FRAC');
+  assert.equal(row.difficulty,'MEDIUM');
+  assert.match(row.prompt,/Medium fallback/);
+});
+
+test('learning quota failure leaves scoring and the next question functional', () => {
+  const {page,storage,get,savedGame,advance}=quiz('MULT');
+  const save=page.localStorage.setItem;
+  page.localStorage.setItem=(key,value)=>{
+    if(key===progressKey) throw Error('quota');
+    save(key,value);
+  };
+  page.generateQuestion=()=>answerFixture().q;
+  get('startBtn').click();
+  get('choices').children[1].onclick();
+  assert.equal(savedGame().players[0].score,1);
+  assert.equal(storage.has(progressKey),false);
+  assert.equal(get('learningWarning').classList.contains('hidden'),false);
+  advance();
+  assert.equal(get('choices').children.length,4);
+});
+
+test('invalid stored rows are preserved and cannot create fabricated accuracy', () => {
+  const raw=JSON.stringify({version:1,attempts:[{playerId:'fake',seconds:-1}]});
+  const {get,page,storage}=quiz('MULT','EASY',undefined,{[progressKey]:raw});
+  page.renderLearningProgress();
+  assert.match(get('learningProgress').textContent,/could not be read/);
+  page.generateQuestion=()=>answerFixture().q;
+  get('startBtn').click();
+  get('choices').children[1].onclick();
+  assert.equal(storage.get(progressKey),raw);
 });

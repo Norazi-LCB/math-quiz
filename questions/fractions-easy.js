@@ -1,4 +1,11 @@
 function createEasyFractionQuestions({ random, shuffle }, fmtFrac) {
+  function metadata(subtype, learningObjective) {
+    return {
+      mode: 'FRAC', level: 'EASY', subtype,
+      topic: 'FRAC', difficulty: 'EASY', learningObjective, answerFormat: 'mcq'
+    };
+  }
+
   function generate() {
     const types = ["identify", "equivalent", "compare", "simplify"];
     const selectedType = types[Math.floor(random() * types.length)];
@@ -36,7 +43,7 @@ function createEasyFractionQuestions({ random, shuffle }, fmtFrac) {
       type: 'mcq',
       questionText: "What fraction is shaded?",
       visual: { kind: 'pie', numerator: num, denominator: den, hideLabel: true },
-      meta: { mode: 'FRAC', level: 'EASY', subtype: 'identify' }
+      meta: metadata('identify', 'Identify the fraction of a circle that is shaded.')
     };
   }
 
@@ -78,7 +85,7 @@ function createEasyFractionQuestions({ random, shuffle }, fmtFrac) {
       type: 'mcq',
       questionText: `Which fraction equals ${fmtFrac(qFrac[0], qFrac[1])}?`,
       visual: { kind: 'pie', numerator: qFrac[0], denominator: qFrac[1] },
-      meta: { mode: 'FRAC', level: 'EASY', subtype: 'equivalent' }
+      meta: metadata('equivalent', 'Recognise equivalent fractions.')
     };
   }
 
@@ -112,7 +119,7 @@ function createEasyFractionQuestions({ random, shuffle }, fmtFrac) {
         left: { numerator: n1, denominator: d1 },
         right: { numerator: n2, denominator: d2 }
       },
-      meta: { mode: 'FRAC', level: 'EASY', subtype: 'compare' }
+      meta: metadata('compare', 'Compare fractions with a common numerator or denominator.')
     };
   }
 
@@ -147,7 +154,7 @@ function createEasyFractionQuestions({ random, shuffle }, fmtFrac) {
       type: 'mcq',
       questionText: `Simplify ${fmtFrac(item.q[0], item.q[1])}:`,
       visual: { kind: 'pie', numerator: item.q[0], denominator: item.q[1] },
-      meta: { mode: 'FRAC', level: 'EASY', subtype: 'simplify' }
+      meta: metadata('simplify', 'Reduce a fraction to simplest form.')
     };
   }
 

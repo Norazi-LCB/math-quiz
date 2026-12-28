@@ -1,4 +1,17 @@
 function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopicSolution }) {
+  const algebraSkills = [
+    { subtype: 'solveAddition', learningObjective: 'Undo addition to solve a one-step equation.' },
+    { subtype: 'solveSubtraction', learningObjective: 'Undo subtraction to solve a one-step equation.' },
+    { subtype: 'solveMultiplication', learningObjective: 'Undo multiplication to solve a one-step equation.' },
+    { subtype: 'substitute', learningObjective: 'Substitute a value into a linear expression and evaluate it.' }
+  ];
+  const integerSkills = [
+    { subtype: 'add', learningObjective: 'Add signed integers.', misconception: 'subtractInsteadOfAdd' },
+    { subtype: 'subtract', learningObjective: 'Subtract signed integers.', misconception: 'addInsteadOfSubtract' },
+    { subtype: 'multiplyFirst', learningObjective: 'Multiply before adding.', misconception: 'additionBeforeMultiplication' },
+    { subtype: 'bracketsFirst', learningObjective: 'Evaluate brackets before multiplying.', misconception: 'ignoreBrackets' }
+  ];
+
   function formatSignedInteger(value) {
     return value < 0 ? `−${Math.abs(value)}` : String(value);
   }
@@ -62,6 +75,7 @@ function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopic
       ]),
       type: 'mcq',
       questionText,
+      meta: { topic: 'ALGEBRA', ...algebraSkills[kind], difficulty: 'MEDIUM', answerFormat: 'mcq' },
       solution: formatTopicSolution(solutionSteps)
     };
   }
@@ -137,9 +151,18 @@ function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopic
     else if (spread < 0.8) nearby = [below, below - 1, below - 2];
     else nearby = [above, above + 1, above + 2];
 
+    const options = makeNumericMcqOptions(correct, [wrongOperation, ...nearby], 1, { allowNegative: true });
+    const { subtype, learningObjective, misconception } = integerSkills[kind];
+    const meta = { topic: 'INTEGER_ORDER', subtype, difficulty: 'MEDIUM', learningObjective, answerFormat: 'mcq' };
+    // With a zero operand the two operations can have the same result.
+    if (wrongOperation !== correct && options.includes(wrongOperation)) {
+      meta.distractors = [{ answer: wrongOperation, misconception }];
+    }
+
     return {
       correct,
-      options: makeNumericMcqOptions(correct, [wrongOperation, ...nearby], 1, { allowNegative: true }),
+      options,
+      meta,
       type: 'mcq',
       questionText,
       solution: formatTopicSolution(solutionSteps)

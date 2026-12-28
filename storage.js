@@ -3,6 +3,7 @@
 function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   const modeKey = 'selectedMode';
   const levelKey = 'selectedFractionLevel';
+  const learningKey = 'mathQuizLearningV1';
 
   function readSetup(params, currentMode) {
     const modeOverride = (params.get('mode') || '').toUpperCase();
@@ -89,7 +90,12 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   function writeHistory(history) { getStorage().setItem(HISTORY_KEY, JSON.stringify(history)); }
   function clearHistory() { getStorage().removeItem(HISTORY_KEY); }
 
+  function readLearning() { return getStorage().getItem(learningKey); }
+  function writeLearning(value) { getStorage().setItem(learningKey, value); }
+  function clearLearning() { getStorage().removeItem(learningKey); }
+
   return {
+    readLearning, writeLearning, clearLearning,
     readSetup, readLevel, saveMode, saveLevel, saveGame, recoverGame, clearGame,
     readHistory, writeHistory, clearHistory
   };

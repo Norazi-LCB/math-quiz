@@ -60,6 +60,7 @@ const leaderboardDiv = document.getElementById('leaderboard');
 const startBtn = document.getElementById('startBtn');
 const HISTORY_KEY = QuizCommon.HISTORY_KEY;
 const quizStorage = createQuizStorage(() => localStorage, QuizCommon);
+const quizAssessment = createQuizAssessment(quizStorage, { now: () => new Date() });
 const quizHistory = createQuizHistory(quizStorage, QuizSession, {
   now: () => new Date(),
   random: () => Math.random(),
@@ -86,6 +87,7 @@ const workingPadClearEl = document.getElementById('workingPadClear');
 let players = [];
 let qPerPlayer = GAME_CONFIG.defaultQuestionsPerPlayer;
 let currentPlayerIndex = 0;
+let questionToken = null;
 let matchId = null; // simple random id per session
 
 let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
@@ -310,6 +312,7 @@ function renderScoreboard() {
 }
 
 function showQuestion() {
+  questionToken = {};
   const player = players[currentPlayerIndex];
 
   if (QuizSession.turnComplete(player, qPerPlayer)) {
@@ -327,9 +330,16 @@ function showQuestion() {
 
   quizView.showQuestionScreen(roundInfo, GAME_CONFIG.showLiveTimer);
   const q = generateQuestion();
+  const token = questionToken;
+  const questionNumber = current.questionsDone + 1;
+  const match = matchId;
   quizView.renderQuestion(q, currentMode === 'FRAC', isHardFracMode(), chosen => {
+    if (questionToken !== token || current !== players[currentPlayerIndex] ||
+        match !== matchId || current.questionsDone + 1 !== questionNumber) return;
+    questionToken = null;
     const timeTaken = stopTimer();
     handleAnswer(current, chosen, q.correct, timeTaken, q);
+    recordLearning(current, q, chosen, timeTaken, match, questionNumber);
   });
   startTimer();
 }
@@ -377,7 +387,31 @@ function handleAnswer(player, chosen, correct, timeTaken, q) {
   if (advanceDelay !== null) setTimeout(advanceQuestion, advanceDelay);
 }
 
+function tryLearning(operation, fallback) {
+  try { return operation(); }
+  catch (error) {
+    document.getElementById('learningWarning').classList.remove('hidden');
+    console.warn('Learning records unavailable', error);
+    return fallback;
+  }
+}
+
+function recordLearning(player, q, chosen, seconds, match, questionNumber) {
+  if (!match || !q?.meta?.topic) return;
+  const matches = GAME_CONFIG.players.filter(p => p.name === player.name);
+  // Join legacy evidence only when the roster name is unambiguous.
+  const playerId = player.id ?? (matches.length === 1 ? matches[0].id : null) ??
+    'legacy:' + player.name;
+  tryLearning(() => quizAssessment.record({
+    matchId: match, playerId, name: player.name, mode: currentMode, questionNumber,
+    meta: q.meta, prompt: q.questionText ?? `${q.a} ${q.operator} ${q.b}`,
+    chosen, correct: q.correct, isCorrect: chosen === q.correct,
+    seconds, hintShown: currentMode === 'FRAC' && Boolean(q.visual)
+  }));
+}
+
 function endGame() {
+  questionToken = null;
   quizView.showResults();
   tryStorage(clearGameState);
   const ranked = QuizSession.rankPlayers(players);
@@ -460,6 +494,12 @@ function renderAdminDashboard() {
   const history = quizHistory.readAdminMatches();
   renderMatchHistoryTable(history);
   renderPlayerStatsTable(history);
+  renderLearningProgress();
+}
+
+function renderLearningProgress() {
+  const summary = tryLearning(() => quizAssessment.summary(), null);
+  adminView.renderLearningProgress(summary);
 }
 
 function showMatchDetails(players) {
@@ -624,7 +664,15 @@ function bindAdminControls() {
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       adminView.selectTab(btn);
+      if (btn.dataset.tab === 'tab-learning') renderLearningProgress();
     });
+  });
+
+  document.getElementById('clearLearningBtn').addEventListener('click', () => {
+    if (!confirm('Clear all learning records on this device? Match history will remain unchanged.')) return;
+    if (!tryLearning(() => { quizAssessment.clear(); return true; }, false)) return;
+    document.getElementById('learningWarning').classList.add('hidden');
+    renderLearningProgress();
   });
 
   document.getElementById('clearHistoryBtn').addEventListener('click', () => {

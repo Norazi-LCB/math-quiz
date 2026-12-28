@@ -1,4 +1,10 @@
 function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSolution }) {
+  const percentSkills = [
+    { subtype: 'percentOfQuantity', learningObjective: 'Find a percentage of a quantity.' },
+    { subtype: 'decimalToPercent', learningObjective: 'Convert a decimal to a percentage.' },
+    { subtype: 'findWhole', learningObjective: 'Find the whole given a percentage and its value.' }
+  ];
+
   function formatDecimalHundredths(value) {
     const whole = Math.floor(value / 100);
     const fractional = String(value % 100).padStart(2, '0').replace(/0+$/, '');
@@ -39,6 +45,10 @@ function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSo
       ], 0.01),
       type: 'mcq',
       questionText: `${formatDecimalHundredths(a)} ${operator} ${formatDecimalHundredths(b)} = ?`,
+      meta: {
+        topic: 'DECIMAL', subtype: isAddition ? 'add' : 'subtract', difficulty: 'MEDIUM', answerFormat: 'mcq',
+        learningObjective: isAddition ? 'Add decimals to hundredths.' : 'Subtract decimals to hundredths.'
+      },
       solution: formatTopicSolution([
         `First, line up the decimal points. That keeps the tenths with tenths and hundredths with hundredths.`,
         `Write both numbers to two decimal places, adding a trailing zero if needed. ${(a / 100).toFixed(2)} is ${a} hundredths and ${(b / 100).toFixed(2)} is ${b} hundredths.`,
@@ -96,6 +106,7 @@ function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSo
       ]),
       type: 'mcq',
       questionText,
+      meta: { topic: 'PERCENT', ...percentSkills[kind], difficulty: 'MEDIUM', answerFormat: 'mcq' },
       solution: formatTopicSolution(solutionSteps)
     };
   }
@@ -117,6 +128,10 @@ function createTopicQuestions({ random }, { makeNumericMcqOptions, formatTopicSo
       ]),
       type: 'mcq',
       questionText,
+      meta: {
+        topic: 'RATIO', subtype: 'equivalentRatio', difficulty: 'MEDIUM', answerFormat: 'mcq',
+        learningObjective: 'Scale both parts of a ratio to find a missing term.'
+      },
       solution: formatTopicSolution(hideFirst
         ? [
           `The two ratios need to keep the same relationship, so both parts must be scaled by the same amount.`,

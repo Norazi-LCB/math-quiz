@@ -10,6 +10,7 @@
   <script src="session.js"></script>
   <script src="storage.js"></script>
   <script src="history.js"></script>
+  <script src="assessment.js"></script>
   <script src="quiz_view.js"></script>
   <script src="admin_view.js"></script>
   <script src="solutions.js"></script>
@@ -104,6 +105,7 @@
     <h1>Multiplication Match (4 Players)</h1>
 
     <p id="storageWarning" class="hidden" role="status">Device storage is unavailable. You can keep playing, but progress may not be saved.</p>
+    <p id="learningWarning" class="hidden" role="status">Learning progress could not be saved or read. Gameplay can continue.</p>
     <div id="setup" class="card">
       <h2>Game Mode</h2>
       <div id="modeSelection" class="mode-selection">
@@ -216,6 +218,7 @@
       <div class="admin-tabs">
         <button class="tab-btn active" data-tab="tab-history">Match History</button>
         <button class="tab-btn" data-tab="tab-stats">Player Stats</button>
+        <button class="tab-btn" data-tab="tab-learning">Learning Progress</button>
         <button class="tab-btn" data-tab="tab-actions">Actions</button>
       </div>
 
@@ -254,6 +257,11 @@
         </div>
       </div>
 
+      <div class="tab-content" id="tab-learning">
+        <p>Latest 1,000 answered questions per learner on this device. Accuracy includes answers with visual hints.</p>
+        <div id="learningProgress" class="table-container"></div>
+        <button id="clearLearningBtn" type="button" class="secondary-btn">Clear learning records</button>
+      </div>
       <div class="tab-content" id="tab-actions">
         <div class="admin-actions-centered">
           <p>Manage your competitive history data here.</p>

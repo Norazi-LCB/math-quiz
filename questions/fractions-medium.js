@@ -4,6 +4,21 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
     buildSameDenomSolution, buildDiffDenomSolution, buildCompareSolution, buildMixedToImproperSolution
   } = helpers;
 
+  function metadata(subtype, learningObjective) {
+    return {
+      mode: 'FRAC', level: 'MEDIUM', subtype,
+      topic: 'FRAC', difficulty: 'MEDIUM', learningObjective, answerFormat: 'mcq'
+    };
+  }
+
+  function simplestFormMetadata(subtype, objective, raw, correct, options) {
+    const meta = metadata(subtype, objective);
+    if (raw !== correct && options.includes(raw)) {
+      meta.distractors = [{ answer: raw, misconception: 'notSimplified' }];
+    }
+    return meta;
+  }
+
   function generateMediumAddSameQuestion() {
     let d, n1, n2;
     let attempts = 0;
@@ -25,7 +40,7 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       correct, options, type: 'mcq',
       questionText: `${fmtFrac(n1, d)} + ${fmtFrac(n2, d)} = ?`,
       solution: buildSameDenomSolution(n1, n2, d, 'add'),
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'addSame' }
+      meta: metadata('addSame', 'Add fractions with a common denominator.')
     };
   }
 
@@ -48,7 +63,7 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       correct, options, type: 'mcq',
       questionText: `${fmtFrac(n1, d)} − ${fmtFrac(n2, d)} = ?`,
       solution: buildSameDenomSolution(n1, n2, d, 'sub'),
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'subSame' }
+      meta: metadata('subSame', 'Subtract fractions with a common denominator.')
     };
   }
 
@@ -80,7 +95,8 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       questionText: `Choose the answer in simplest form.<br>${fmtFrac(n1, d1)} + ${fmtFrac(n2, d2)} = ?`,
       solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'add'),
       solutionData: { n1, d1, n2, d2, lcd, resN, op: 'add' },
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'addDiff' }
+      meta: simplestFormMetadata('addDiff', 'Add fractions with unlike denominators and simplify.',
+        fmtFrac(resN, lcd), correct, options)
     };
   }
 
@@ -107,7 +123,8 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       questionText: `Choose the answer in simplest form.<br>${fmtFrac(n1, d1)} − ${fmtFrac(n2, d2)} = ?`,
       solution: buildDiffDenomSolution(n1, d1, n2, d2, lcd, resN, 'sub'),
       solutionData: { n1, d1, n2, d2, lcd, resN, op: 'sub' },
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'subDiff' }
+      meta: simplestFormMetadata('subDiff', 'Subtract fractions with unlike denominators and simplify.',
+        fmtFrac(resN, lcd), correct, options)
     };
   }
 
@@ -136,7 +153,7 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       questionText: `Which fraction is bigger?<br>${fmtFrac(n1, d1)}  or  ${fmtFrac(n2, d2)}`,
       solution: buildCompareSolution(n1, d1, n2, d2),
       solutionData: { type: 'compare', n1, d1, n2, d2 },
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'compare' }
+      meta: metadata('compare', 'Compare fractions with unlike numerators and denominators.')
     };
   }
 
@@ -178,7 +195,7 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       questionText: `Convert to an improper fraction:<br>${fmtMixedHTML(whole, num, den)}`,
       solution: buildMixedToImproperSolution(whole, num, den),
       solutionData: { type: 'mixedToImproper', whole, num, den, newNum },
-      meta: { mode: 'FRAC', level: 'MEDIUM', subtype: 'mixedToImproper' }
+      meta: metadata('mixedToImproper', 'Convert a mixed number to an improper fraction.')
     };
   }
 

@@ -145,8 +145,29 @@ function createAdminView(
     });
   }
 
+  function renderLearningProgress(summary) {
+    const content = document.getElementById('learningProgress');
+    if (summary === null) {
+      content.textContent = 'Learning records could not be read. Existing data was left unchanged.';
+      return;
+    }
+    if (!summary.length) {
+      content.innerHTML = '<p>No learning attempts recorded yet.</p>';
+      return;
+    }
+    content.innerHTML = summary.map(player => `
+      <h3>${escapeHtml(player.name)}</h3>
+      <table><thead><tr><th>Skill</th><th>Level</th><th>Correct / attempts</th>
+        <th>Accuracy</th><th>Avg sec</th><th>Hint shown</th></tr></thead>
+      <tbody>${player.skills.map(skill => `<tr>
+        <td>${escapeHtml(skill.topic)} · ${escapeHtml(skill.learningObjective)}</td>
+        <td>${escapeHtml(skill.difficulty)}</td><td>${skill.correct}/${skill.attempts}</td>
+        <td>${(skill.accuracy * 100).toFixed(0)}%</td><td>${skill.averageSeconds.toFixed(1)}</td>
+        <td>${skill.hintsShown}/${skill.attempts}</td></tr>`).join('')}</tbody></table>`).join('');
+  }
+
   return {
-    showLeaderboard, renderLeaderboard, promptPassword, hidePassword, resetPassword,
+    renderLearningProgress, showLeaderboard, renderLeaderboard, promptPassword, hidePassword, resetPassword,
     openDashboard, selectTab, showMatchDetails, renderMatchHistoryTable, renderPlayerStatsTable
   };
 }

@@ -2,13 +2,25 @@ function createArithmeticQuestions({ random, shuffle }, config) {
   function addition() {
     const a = Math.floor(random() * 90) + 10; // 10..99
     const b = Math.floor(random() * 90) + 10; // 10..99
-    return { a, b, correct: a + b, operator: '+', type: 'input' };
+    return {
+      a, b, correct: a + b, operator: '+', type: 'input',
+      meta: {
+        topic: 'ADD', subtype: 'add', difficulty: 'EASY', answerFormat: 'input',
+        learningObjective: 'Add two two-digit numbers.'
+      }
+    };
   }
 
   function subtraction() {
     const a = Math.floor(random() * 98) + 3; // 3..100
     const b = Math.floor(random() * (a - 2)) + 1; // 1..a-2
-    return { a, b, correct: a - b, operator: '−', type: 'input' };
+    return {
+      a, b, correct: a - b, operator: '−', type: 'input',
+      meta: {
+        topic: 'SUB', subtype: 'subtract', difficulty: 'EASY', answerFormat: 'input',
+        learningObjective: 'Subtract whole numbers up to 100.'
+      }
+    };
   }
 
   function division() {
@@ -26,7 +38,13 @@ function createArithmeticQuestions({ random, shuffle }, config) {
       const val = correct + offset;
       if (val > 0) choices.add(val);
     }
-    return { a, b, correct, operator: '÷', options: shuffle([...choices]), type: 'mcq' };
+    return {
+      a, b, correct, operator: '÷', options: shuffle([...choices]), type: 'mcq',
+      meta: {
+        topic: 'DIV', subtype: 'divide', difficulty: 'EASY', answerFormat: 'mcq',
+        learningObjective: 'Divide whole numbers without a remainder.'
+      }
+    };
   }
 
   function multiplication() {
@@ -46,7 +64,13 @@ function createArithmeticQuestions({ random, shuffle }, config) {
       const cand = correct + offset * a;
       if (cand > 0) choices.add(cand);
     }
-    return { a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq' };
+    return {
+      a, b, correct, operator: '×', options: shuffle([...choices]), type: 'mcq',
+      meta: {
+        topic: 'MULT', subtype: 'multiply', difficulty: 'EASY', answerFormat: 'mcq',
+        learningObjective: 'Recall multiplication facts.'
+      }
+    };
   }
 
   return { ADD: addition, SUB: subtraction, DIV: division, MULT: multiplication };

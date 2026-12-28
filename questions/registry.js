@@ -1,6 +1,8 @@
 // A generator takes no arguments after its dependencies are bound. It returns
 // { type, correct, questionText | (a, operator, b) }, plus options for MCQs.
-// Preserve answer types and any visual, meta, solution, solutionData or solutionSteps.
+// Built-in generators describe the delivered skill in meta, even for mixed modes:
+// { topic, subtype, difficulty, learningObjective, answerFormat, distractors? }.
+// Pass through answer types, visuals, fraction levels and solution fields unchanged.
 function createQuestionRegistry({ random, shuffle }, generators) {
   const routes = new Map(Object.entries(generators));
 

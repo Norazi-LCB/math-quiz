@@ -6,6 +6,8 @@ Prepare a behavior-preserving refactor of the browser quiz so its responsibiliti
 
 ## Implementation status
 
+**Phase 9** adds [question metadata and learning progress](LEARNING_PROGRESS.md). The learning journal is independent of competition history. It records the delivered skill at answer submission and keeps the latest 1,000 observations per learner on this device. Admin includes a Learning Progress tab. All 16 Phase 8 seeded question streams remain identical after removing only newly added metadata fields.
+
 **Phase 8** corrects mathematical explanations and competitive scoring. Medium unlike-denominator questions now request simplest form. An equivalent unreduced choice earns no match points and the chalkboard explains the reduction. A Medium fallback in a Hard match earns the Medium multiplier. Percentage diagrams preserve hundredths, integer choices include plausible negative alternatives, and multiplier rounding uses integer percentages.
 
 Each player in a new match receives the same topic counts, shuffled separately per turn. Decimals, percentages and ratios get five questions each. Algebra and integer questions split 8/7, with the extra family chosen once per match. Seven-question Mixed covers all six families and repeats the same family for everyone. The match ID, roster position and number answered reconstruct the next topic on resume. Operands are still random. An older save cannot reconstruct topics already answered before this change.

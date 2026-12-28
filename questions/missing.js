@@ -1,4 +1,11 @@
 function createMissingQuestion({ random, shuffle }, config) {
+  const skills = {
+    MULT: { subtype: 'multiply', learningObjective: 'Find a missing factor in a product.' },
+    ADD: { subtype: 'add', learningObjective: 'Find a missing addend in a sum.' },
+    SUB: { subtype: 'subtract', learningObjective: 'Find a missing number in a subtraction equation.' },
+    DIV: { subtype: 'divide', learningObjective: 'Find a missing dividend or quotient.' }
+  };
+
   return function generateMissingQuestion() {
     const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
     const missingMode = missingTypes[Math.floor(random() * missingTypes.length)];
@@ -53,6 +60,9 @@ function createMissingQuestion({ random, shuffle }, config) {
       const cand = correct + offset;
       if (cand > 0) choices.add(cand);
     }
-    return { correct, options: shuffle([...choices]), type: 'mcq', questionText };
+    return {
+      correct, options: shuffle([...choices]), type: 'mcq', questionText,
+      meta: { topic: 'MISSING', ...skills[missingMode], difficulty: 'MEDIUM', answerFormat: 'mcq' }
+    };
   };
 }

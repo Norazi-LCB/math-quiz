@@ -152,3 +152,32 @@ test('Medium explains equivalent answers on the chalkboard and keeps strict scor
   await page.locator('#solModalNextBtn').click();
   await expect(page.locator('#solutionModal')).toBeHidden();
 });
+
+test('learning progress survives reload and can be cleared without erasing match history', async ({page}) => {
+  const key = 'mathQuizLearningV1';
+  await page.goto(core + '?mode=MULT');
+  await page.evaluate(() => {
+    const generate = window.generateQuestion;
+    window.generateQuestion = () => {
+      const q = generate();
+      document.querySelector('#startBtn').dataset.answer = q.options.indexOf(q.correct);
+      return q;
+    };
+  });
+  await page.locator('#startBtn').click();
+  const index = Number(await page.locator('#startBtn').getAttribute('data-answer'));
+  await page.locator('#choices button').nth(index).click();
+  await expect.poll(() => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{"attempts":[]}').attempts.length,key)).toBe(1);
+  await page.reload();
+  await page.locator('#adminBtn').click();
+  await page.locator('#adminPasswordInput').fill('6221');
+  await page.locator('#submitPasswordBtn').click();
+  await page.locator('[data-tab="tab-learning"]').click();
+  await expect(page.locator('#learningProgress')).toContainText('100%');
+  await expect(page.locator('#learningProgress')).toContainText('Recall multiplication facts');
+  await page.evaluate(() => localStorage.setItem('multQuizCompetitiveHistoryV1','[]'));
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#clearLearningBtn').click();
+  await expect(page.locator('#learningProgress')).toContainText('No learning attempts');
+  expect(await page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('multQuizCompetitiveHistoryV1'), Boolean(localStorage.getItem('currentGame'))],key)).toEqual([null,'[]',true]);
+});

@@ -14,6 +14,15 @@
     'orderThree'
   ]);
 
+  const LEARNING_OBJECTIVES = Object.freeze({
+    multiply: 'Multiply fractions and simplify the product.',
+    divide: 'Divide fractions by multiplying by the reciprocal.',
+    addMixed: 'Add mixed numbers using a common denominator.',
+    subMixed: 'Subtract mixed numbers using a common denominator.',
+    fractionOfQuantity: 'Find a fraction of a whole quantity.',
+    orderThree: 'Order three fractions from smallest to largest.'
+  });
+
   const WEIGHTED_TYPES = Object.freeze([
     'multiply', 'multiply',
     'divide', 'divide',
@@ -182,7 +191,10 @@
       questionText,
       solutionSteps: steps,
       solutionData: data,
-      meta: { mode: 'FRAC', level: 'HARD', subtype }
+      meta: {
+        mode: 'FRAC', level: 'HARD', subtype,
+        topic: 'FRAC', difficulty: 'HARD', learningObjective: LEARNING_OBJECTIVES[subtype], answerFormat: 'mcq'
+      }
     };
   }
 
