@@ -419,7 +419,11 @@
           choicesDiv, feedbackEl, proceedBtn, winnerBannerEl, resultsTable,
           workingPadToggleEl, workingPadPanelEl, workingPadInputEl
         },
-        { requestFrame: callback => requestAnimationFrame(callback), scoreboardRound: QuizSession.scoreboardRound }
+        {
+          requestFrame: callback => requestAnimationFrame(callback),
+          scoreboardRound: QuizSession.scoreboardRound,
+          fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd
+        }
       );
 
       function clearWorkingPad() { quizView.clearWorkingPad(); }
@@ -678,96 +682,12 @@
         const current = players[currentPlayerIndex];
         const roundInfo = getRoundRobinInfo(current);
 
-        document.getElementById('gameTitle').textContent = roundInfo
-          ? `Round ${roundInfo.round}/${roundInfo.totalRounds}: Question ${roundInfo.questionInRound}/${roundInfo.questionsPerRound}`
-          : 'Question';
-        document.getElementById('currentTurnDisplay').classList.add('hidden');
-        document.getElementById('readyText').classList.add('hidden');
-        document.getElementById('questionSection').classList.remove('hidden');
-        if (GAME_CONFIG.showLiveTimer) {
-          document.querySelector('.timer').classList.remove('hidden');
-        }
-
-        feedbackEl.classList.remove('hidden');
-        proceedBtn.classList.add('hidden');
-
-        const fractionHintEl = document.getElementById('fractionHint');
+        quizView.showQuestionScreen(roundInfo, GAME_CONFIG.showLiveTimer);
         const q = generateQuestion();
-
-        if (currentMode === "FRAC" && q.visual) {
-          fractionHintEl.classList.remove('hidden');
-          if (q.visual.kind === 'bar' || q.visual.kind === 'pie') {
-            // Hide label if Identify, Simplify, or Equivalent (redundant)
-            const showLabel = !['identify', 'simplify', 'equivalent'].includes(q.meta.subtype);
-            fractionHintEl.innerHTML = renderFractionPie(q.visual.numerator, q.visual.denominator, showLabel);
-          } else if (q.visual.kind === 'compareBars' || q.visual.kind === 'comparePies') {
-            fractionHintEl.innerHTML = renderComparePies(
-              q.visual.left.numerator, q.visual.left.denominator,
-              q.visual.right.numerator, q.visual.right.denominator
-            );
-          }
-        } else {
-          fractionHintEl.classList.add('hidden');
-          fractionHintEl.innerHTML = "";
-        }
-
-        updateWorkingPadVisibility(currentMode === 'FRAC' && fractionLevel === 'HARD');
-
-        if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
-          clearWorkingPad();
-        }
-
-        questionTextEl.innerHTML = fracToHTML(q.questionText || `${q.a} ${q.operator} ${q.b} = ?`);
-        questionTextEl.classList.remove('fade-in');
-        void questionTextEl.offsetWidth;
-        questionTextEl.classList.add('fade-in');
-
-        choicesDiv.innerHTML = "";
-        feedbackEl.textContent = "";
-        gameDiv.classList.remove('correct-flash', 'wrong-shake');
-
-        // Setup UI based on type
-        if (q.type === 'mcq') {
-          choicesDiv.classList.remove('hidden');
-          document.getElementById('inputArea').classList.add('hidden');
-
-          q.options.forEach(val => {
-            const btn = document.createElement('button');
-            btn.innerHTML = fracToHTML(val);
-            btn.onclick = () => {
-              const timeTaken = stopTimer();
-              handleAnswer(current, val, q.correct, timeTaken, q);
-            };
-            choicesDiv.appendChild(btn);
-          });
-        } else {
-          // Input mode
-          choicesDiv.classList.add('hidden');
-          const inputArea = document.getElementById('inputArea');
-          inputArea.classList.remove('hidden');
-
-          const input = document.getElementById('answerInput');
-          input.value = "";
-          input.focus();
-
-          // Define handler for this question
-          const submitHandler = () => {
-            const val = parseInt(input.value);
-            if (isNaN(val)) return; // ignore empty
-            const timeTaken = stopTimer();
-            handleAnswer(current, val, q.correct, timeTaken, q);
-
-            // cleanup
-            document.getElementById('submitAnswerBtn').onclick = null;
-            input.onkeydown = null;
-          };
-
-          document.getElementById('submitAnswerBtn').onclick = submitHandler;
-          input.onkeydown = (e) => {
-            if (e.key === "Enter") submitHandler();
-          };
-        }
-
+        quizView.renderQuestion(q, currentMode === 'FRAC', isHardFracMode(), chosen => {
+          const timeTaken = stopTimer();
+          handleAnswer(current, chosen, q.correct, timeTaken, q);
+        });
         startTimer();
       }
 
@@ -775,100 +695,31 @@
         return QuizSession.scoreMultiplier(currentMode, fractionLevel, FRACTION_LEVEL_CONFIG);
       }
 
-      function handleAnswer(player, chosen, correct, timeTaken, q) {
-        // Disable controls
-        const buttons = choicesDiv.querySelectorAll('button');
-        buttons.forEach(b => b.disabled = true);
-        document.getElementById('submitAnswerBtn').disabled = true;
-        document.getElementById('answerInput').disabled = true;
+      function advanceQuestion() {
+        quizView.setInputDisabled(false);
+        showQuestion();
+      }
 
+      function handleAnswer(player, chosen, correct, timeTaken, q) {
+        quizView.disableAnswers();
         const multiplier = getScoreMultiplier();
         const outcome = QuizSession.scoreAnswer(player, chosen, correct, timeTaken, multiplier);
         Object.assign(player, outcome.progress);
         const advanceDelay = outcome.isCorrect ? GAME_CONFIG.autoAdvanceDelayMs : null;
 
         if (outcome.isCorrect) {
-          const { speedBonus, streakBonus, totalGain } = outcome;
-          feedbackEl.textContent =
-            `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(1)})`;
-          feedbackEl.style.color = "#16a34a";
-
-          gameDiv.classList.remove('correct-flash');
-          void gameDiv.offsetWidth;
-          gameDiv.classList.add('correct-flash');
+          quizView.showCorrect(outcome, multiplier);
           playBeepCorrect();
         } else {
-          // Detect "forgot to simplify" vs plain wrong
-          const isFrac = currentMode === 'FRAC';
-          const chosenVal  = parseFracVal(chosen);
-          const correctVal = parseFracVal(correct);
-          const forgotSimplify = isFrac && Math.abs(chosenVal - correctVal) < 1e-9;
-
-          let html = '';
-          if (forgotSimplify) {
-            html =
-              `❌ Almost — but you need to simplify!<br>` +
-              `<span style="font-size:1.1em">${fracToHTML(chosen)} = ${fracToHTML(correct)}</span><br>` +
-              `<small style="color:#6b7280">Always reduce the fraction to its lowest terms.</small>`;
-          } else if (isFrac) {
-            // Work out whether the correct answer is simplified at all (check gcd)
-            const parts = String(correct).split('/');
-            const isSimplified = parts.length === 2
-              ? gcd(Number(parts[0]), Number(parts[1])) === 1
-              : true;
-            const isCompare = q?.meta?.subtype === 'compare';
-            html =
-              `❌ Incorrect. Correct answer: <span style="font-size:1.1em">${fracToHTML(correct)}</span><br>` +
-              (!isCompare && isSimplified
-                ? `<small style="color:#6b7280">💡 Remember: always simplify your answer to lowest terms.</small>`
-                : '');
-          } else {
-            html = `❌ Incorrect. Correct answer: <strong>${correct}</strong>`;
-            if (q?.solution) html += q.solution;
-          }
-
-          if (isFrac && q?.solution) html += q.solution;
-          feedbackEl.innerHTML = html;
-          feedbackEl.style.color = "#dc2626";
-
-          // For fraction questions with worked solutions (medium or advanced), show chalkboard modal
-          if (isFrac && (q?.solutionData || Array.isArray(q?.solutionSteps))) {
-            feedbackEl.innerHTML = '';
-            feedbackEl.classList.add('hidden');
-            showChalkboardModal(q, () => {
-              document.getElementById('submitAnswerBtn').disabled = false;
-              document.getElementById('answerInput').disabled = false;
-              showQuestion();
-            });
-          } else {
-            // Manual-advance button
-            const nextBtn = document.createElement('button');
-            nextBtn.textContent = 'Next →';
-            nextBtn.className = 'next-btn';
-            nextBtn.onclick = () => {
-              document.getElementById('submitAnswerBtn').disabled = false;
-              document.getElementById('answerInput').disabled = false;
-              showQuestion();
-            };
-            feedbackEl.appendChild(nextBtn);
-          }
-
-          gameDiv.classList.remove('wrong-shake');
-          void gameDiv.offsetWidth;
-          gameDiv.classList.add('wrong-shake');
+          const isFraction = currentMode === 'FRAC';
+          const useBoard = isFraction && (q?.solutionData || Array.isArray(q?.solutionSteps));
+          quizView.showIncorrect(chosen, correct, q, isFraction, advanceQuestion, useBoard ? showChalkboardModal : null);
           playBeepWrong();
         }
 
         renderScoreboard();
         saveGameState();
-
-        if (advanceDelay !== null) {
-          setTimeout(() => {
-            document.getElementById('submitAnswerBtn').disabled = false;
-            document.getElementById('answerInput').disabled = false;
-            showQuestion();
-          }, advanceDelay);
-        }
+        if (advanceDelay !== null) setTimeout(advanceQuestion, advanceDelay);
       }
 
       function endGame() {

@@ -4,7 +4,7 @@ function createQuizView(
     choicesDiv, feedbackEl, proceedBtn, winnerBannerEl, resultsTable,
     workingPadToggleEl, workingPadPanelEl, workingPadInputEl
   },
-  { requestFrame, scoreboardRound }
+  { requestFrame, scoreboardRound, fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd }
 ) {
   function renderOrder(roster) {
     document.getElementById('orderDisplay').textContent = "Order: " + roster.map(p => p.name).join(" → ");
@@ -213,7 +213,164 @@ function createQuizView(
     resultsTable.innerHTML = html;
   }
 
+  function showQuestionScreen(roundInfo, showLiveTimer) {
+    document.getElementById('gameTitle').textContent = roundInfo
+      ? `Round ${roundInfo.round}/${roundInfo.totalRounds}: Question ${roundInfo.questionInRound}/${roundInfo.questionsPerRound}`
+      : 'Question';
+    document.getElementById('currentTurnDisplay').classList.add('hidden');
+    document.getElementById('readyText').classList.add('hidden');
+    document.getElementById('questionSection').classList.remove('hidden');
+    if (showLiveTimer) {
+      document.querySelector('.timer').classList.remove('hidden');
+    }
+
+    feedbackEl.classList.remove('hidden');
+    proceedBtn.classList.add('hidden');
+  }
+
+  function renderHint(q, isFraction) {
+    const fractionHintEl = document.getElementById('fractionHint');
+
+    if (isFraction && q.visual) {
+      fractionHintEl.classList.remove('hidden');
+      if (q.visual.kind === 'bar' || q.visual.kind === 'pie') {
+        // Hide label if Identify, Simplify, or Equivalent (redundant)
+        const showLabel = !['identify', 'simplify', 'equivalent'].includes(q.meta.subtype);
+        fractionHintEl.innerHTML = renderFractionPie(q.visual.numerator, q.visual.denominator, showLabel);
+      } else if (q.visual.kind === 'compareBars' || q.visual.kind === 'comparePies') {
+        fractionHintEl.innerHTML = renderComparePies(
+          q.visual.left.numerator, q.visual.left.denominator,
+          q.visual.right.numerator, q.visual.right.denominator
+        );
+      }
+    } else {
+      fractionHintEl.classList.add('hidden');
+      fractionHintEl.innerHTML = "";
+    }
+  }
+
+  function renderQuestion(q, isFraction, showPad, submit) {
+    renderHint(q, isFraction);
+    updateWorkingPadVisibility(showPad);
+    if (showPad) clearWorkingPad();
+
+    questionTextEl.innerHTML = fracToHTML(q.questionText || `${q.a} ${q.operator} ${q.b} = ?`);
+    questionTextEl.classList.remove('fade-in');
+    void questionTextEl.offsetWidth;
+    questionTextEl.classList.add('fade-in');
+
+    choicesDiv.innerHTML = "";
+    feedbackEl.textContent = "";
+    gameDiv.classList.remove('correct-flash', 'wrong-shake');
+
+    if (q.type === 'mcq') {
+      choicesDiv.classList.remove('hidden');
+      document.getElementById('inputArea').classList.add('hidden');
+
+      q.options.forEach(val => {
+        const btn = document.createElement('button');
+        btn.innerHTML = fracToHTML(val);
+        btn.onclick = () => submit(val);
+        choicesDiv.appendChild(btn);
+      });
+    } else {
+      choicesDiv.classList.add('hidden');
+      const inputArea = document.getElementById('inputArea');
+      inputArea.classList.remove('hidden');
+
+      const input = document.getElementById('answerInput');
+      input.value = "";
+      input.focus();
+
+      const submitHandler = () => {
+        const val = parseInt(input.value);
+        if (isNaN(val)) return; // ignore empty
+        submit(val);
+
+        // Detach both submission paths after a valid answer.
+        document.getElementById('submitAnswerBtn').onclick = null;
+        input.onkeydown = null;
+      };
+
+      document.getElementById('submitAnswerBtn').onclick = submitHandler;
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") submitHandler();
+      };
+    }
+  }
+
+  function setInputDisabled(disabled) {
+    document.getElementById('submitAnswerBtn').disabled = disabled;
+    document.getElementById('answerInput').disabled = disabled;
+  }
+
+  function disableAnswers() {
+    choicesDiv.querySelectorAll('button').forEach(button => button.disabled = true);
+    setInputDisabled(true);
+  }
+
+  function showCorrect(outcome, multiplier) {
+    const { speedBonus, streakBonus, totalGain } = outcome;
+    feedbackEl.textContent =
+      `✅ Correct! +${totalGain} pts (100 base + ${speedBonus} speed + ${streakBonus} streak x ${multiplier.toFixed(1)})`;
+    feedbackEl.style.color = "#16a34a";
+
+    gameDiv.classList.remove('correct-flash');
+    void gameDiv.offsetWidth;
+    gameDiv.classList.add('correct-flash');
+  }
+
+  function showIncorrect(chosen, correct, q, isFrac, onNext, openBoard) {
+    // Equivalent fractions can merit a simplification hint even when strict grading fails.
+    const chosenVal  = parseFracVal(chosen);
+    const correctVal = parseFracVal(correct);
+    const forgotSimplify = isFrac && Math.abs(chosenVal - correctVal) < 1e-9;
+
+    let html = '';
+    if (forgotSimplify) {
+      html =
+        `❌ Almost — but you need to simplify!<br>` +
+        `<span style="font-size:1.1em">${fracToHTML(chosen)} = ${fracToHTML(correct)}</span><br>` +
+        `<small style="color:#6b7280">Always reduce the fraction to its lowest terms.</small>`;
+    } else if (isFrac) {
+      // Work out whether the correct answer is simplified at all (check gcd)
+      const parts = String(correct).split('/');
+      const isSimplified = parts.length === 2
+        ? gcd(Number(parts[0]), Number(parts[1])) === 1
+        : true;
+      const isCompare = q?.meta?.subtype === 'compare';
+      html =
+        `❌ Incorrect. Correct answer: <span style="font-size:1.1em">${fracToHTML(correct)}</span><br>` +
+        (!isCompare && isSimplified
+          ? `<small style="color:#6b7280">💡 Remember: always simplify your answer to lowest terms.</small>`
+          : '');
+    } else {
+      html = `❌ Incorrect. Correct answer: <strong>${correct}</strong>`;
+    }
+
+    if (q?.solution) html += q.solution;
+    feedbackEl.innerHTML = html;
+    feedbackEl.style.color = "#dc2626";
+
+    if (openBoard) {
+      feedbackEl.innerHTML = '';
+      feedbackEl.classList.add('hidden');
+      openBoard(q, onNext);
+    } else {
+      const nextBtn = document.createElement('button');
+      nextBtn.textContent = 'Next →';
+      nextBtn.className = 'next-btn';
+      nextBtn.onclick = onNext;
+      feedbackEl.appendChild(nextBtn);
+    }
+
+    gameDiv.classList.remove('wrong-shake');
+    void gameDiv.offsetWidth;
+    gameDiv.classList.add('wrong-shake');
+  }
+
   return {
+    showQuestionScreen, renderQuestion, setInputDisabled, disableAnswers, showCorrect, showIncorrect,
     renderOrder, showStart, showResume, showGame, markSelection, selectButton, showLevels, showTime,
     clearWorkingPad, setWorkingPadOpen, updateWorkingPadVisibility,
     showPlayerReady, renderScoreboard, showSummary, hideSummary, showResults, renderResults
