@@ -6,7 +6,11 @@ Prepare a behavior-preserving refactor of the browser quiz so its responsibiliti
 
 ## Implementation status
 
-The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 added regression tests first, then moved question routing and generation into [questions/](../questions/). The core page loads classic scripts in dependency order and keeps browser-facing functions available. The existing Hard engine remains separate. The page wires the browser events to the modules below.
+**Phases 6 and 7** moved configuration into [quiz_config.js](../quiz_config.js) and browser orchestration into [quiz_browser.js](../quiz_browser.js). The controller uses shared audio and shuffle functions, binds controls and manages question timing. The [final audit](SOLID_KNUTHIFY_AUDIT.md) records the design findings, regression results and outstanding browser checks.
+
+### Earlier phases
+
+The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 added regression tests first, then moved question routing and generation into [questions/](../questions/). The core page loads classic scripts in dependency order and keeps browser-facing functions available. The existing Hard engine remains separate. The browser entry point wires the events to the modules below.
 
 Phase 3 added ten regression tests against the Phase 2 baseline, then moved scoring, ranking, turn progression and round management into [session.js](../session.js) in separate commits. The module returns decisions and updated values. The page applies them to live players, renders feedback and writes saves.
 
@@ -16,7 +20,7 @@ Phase 4 added eleven regression tests before extracting [storage.js](../storage.
 
 For round-based games a save records questions per block, while match history records the full count per player. Preserve both formats when reading older data. Malformed history JSON currently produces an empty list for leaderboard and append operations. Admin reads propagate the parse error. This difference is covered by tests.
 
-Phase 5 added ten presentation tests before extracting the views. [quiz_view.js](../quiz_view.js) renders setup, turns, questions, answer controls, feedback, the working pad and results. [solutions.js](../solutions.js) renders the chalkboard and its SVG diagrams. It looks up the modal when opened because its markup follows the inline script. [admin_view.js](../admin_view.js) renders the leaderboard, dashboard and match details. The core retains the global entry points, grading, persistence calls, timer scheduling and decisions about when to advance.
+Phase 5 added ten presentation tests before extracting the views. [quiz_view.js](../quiz_view.js) renders setup, turns, questions, answer controls, feedback, the working pad and results. [solutions.js](../solutions.js) renders the chalkboard and its SVG diagrams. It looks up the modal when opened because its markup follows the browser entry point. [admin_view.js](../admin_view.js) renders the leaderboard, dashboard and match details. Phase 6 moved the remaining orchestration into the browser entry point.
 
 The presentation tests use fixed dates and SVG identifiers to check exact markup. Compare changes in the rendered content with the [Phase 4 baseline](https://github.com/Norazi-LCB/math-quiz/commit/181b277799a7475d07f7119d688b6dd763d6692f) before changing the expected digests.
 
@@ -55,7 +59,7 @@ Prefer plain functions and small modules where they fit. Preserve the current no
 Two examples show what a useful explanation should capture.
 
 - In `advanced_fraction_engine.js`, `simplifyFraction` gives equivalent fractions a single representation. Both `2/-4` and `-1/2` reduce to `[-1, 2]`. A zero numerator gives `[0, 1]` only after denominator validation, so `0/0` still throws.
-- In `multiplication_quiz_core.html`, the current correct answer counts toward its own streak bonus. The second consecutive correct answer earns 20 bonus points before the multiplier. Moving the increment below the bonus check would delay that reward by one correct answer.
+- In `session.js`, the current correct answer counts toward its own streak bonus. The second consecutive correct answer earns 20 bonus points before the multiplier. Moving the increment below the bonus check would delay that reward by one correct answer.
 
 For subtle code, explain the relevant parts of the following list.
 
