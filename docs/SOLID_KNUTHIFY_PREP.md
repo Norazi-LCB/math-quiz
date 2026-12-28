@@ -1,0 +1,78 @@
+# SOLID + Knuthify Refactor Prep
+
+## Intent
+
+Prepare a behavior-preserving refactor of the browser quiz so its responsibilities are easier to understand, test, and change. Apply SOLID as practical separation and dependency boundaries for this small browser app. Working meaning of “Knuthify”: use literate-programming habits where they help—state the mathematical idea, invariant, or non-obvious design reason beside the implementation. Keep explanations compact and useful; do not turn routine code into prose.
+
+This branch contains preparation only. Do not send code to Astra as an instruction to rewrite everything in one pass. Use the staged brief below when that work starts.
+
+## Snapshot
+
+- Repository: `Norazi-LCB/math-quiz`
+- Base branch: `master`
+- Base commit inspected: `4d457a9a7c068ec119791bffac80134518c1abe3`
+- The root page `index.html` embeds `multiplication_quiz_core.html` in `#mainQuizFrame`.
+- `multiplication_quiz_core.html` is about 2,670 lines / 115 KB and contains one large inline script with about 85 function declarations.
+- `quiz_common.js` already has shared audio, formatting, fraction, and rendering helpers. Similar helpers also remain in the main core page.
+- `advanced_fraction_engine.js` is a separate UMD-style module with question generation, answer evaluation, and validation.
+- `old_core.html` is much larger and appears historical. Do not edit or delete it until its use is established.
+- Existing browser tests call page globals such as `generateQuestion()` and `saveGameState()`, and one test configures `window.GAME_CONFIG` before page scripts run. Treat those as compatibility seams during extraction.
+
+## SOLID direction
+
+Use these as design checks, not as a reason to add classes or abstractions everywhere:
+
+- **Single responsibility:** separate quiz configuration/routing, question generation, game-session rules, persistence/history, rendering, browser event wiring, and admin views.
+- **Open/closed:** route each topic through a generator registry or small strategy map so adding a topic does not require another long conditional in the game controller.
+- **Liskov substitution:** give each generator the same documented input/output contract and keep question consumers independent of the concrete topic implementation.
+- **Interface segregation:** keep narrow collaborators for storage, randomness/time, rendering, and audio. Avoid growing a single catch-all helper object.
+- **Dependency inversion:** keep game rules and mathematical generation independent of `window`, DOM nodes, and `localStorage`; connect browser adapters at the page boundary.
+
+Prefer plain functions and small modules where they fit. Preserve the current no-build browser workflow unless a separate decision authorizes changing it.
+
+## Knuth-style explanation standard
+
+For code that is mathematically or behaviorally subtle, document:
+
+1. the representation and assumptions;
+2. the invariant or derivation that makes the calculation correct;
+3. boundary cases (for example, negative numerators, denominator sign, simplification, equivalent answer choices); and
+4. the observable behavior that must stay stable.
+
+Use short comments close to the relevant code. Keep prose and longer rationale in `docs/`. Do not add comments that merely restate a line.
+
+## Behavior contracts to preserve
+
+- The root launcher and direct `/multiplication_quiz_core.html` route continue to work.
+- Mode and fraction-level selection, including Hard fractions and the mixed topic modes, keep their current routing and question-count behavior.
+- Four-player turn order, round-robin rules, timer, score/streak/speed bonuses, and Hard multiplier keep their current semantics.
+- Resume and persistence continue to understand existing `currentGame` records. Match history continues to use `multQuizCompetitiveHistoryV1`; selected mode/level keys and their meaning stay compatible.
+- Question objects keep the fields used by the UI: `type`, `questionText`, answer/options, solution data/steps, and mode/level/subtype metadata where applicable.
+- Existing DOM IDs and selectors used by the page and tests remain stable through the refactor.
+- Keep the test-visible globals as a thin compatibility facade until callers have been migrated deliberately: `generateQuestion`, `saveGameState`, and `GAME_CONFIG` are known examples.
+- Preserve all currently supported question families, worked explanations, quiz setup, finish/results, leaderboard/history, admin flow, and working pad.
+
+## Suggested sequence for Astra
+
+1. **Review only:** map functions and state in `multiplication_quiz_core.html` to the responsibilities above; identify duplicate helpers, global dependencies, and test-visible globals. Return a proposed module map and migration order before editing.
+2. **Create seams without changing behavior:** define the question-generator contract and browser adapter boundaries. Keep a compatibility facade for current globals and DOM entry points.
+3. **Extract pure math and question generation:** move one family at a time. Keep question shapes and solution wording stable unless a separate issue is found and approved.
+4. **Extract session rules:** move turn/round progression, scoring, and game-state transitions behind a small session API. Preserve persisted state compatibility.
+5. **Extract adapters and presentation:** separate local storage/history, DOM rendering/events, and admin UI. Keep markup IDs and page routes intact.
+6. **Document non-obvious math:** add concise derivations and invariants where they help a future maintainer verify correctness.
+7. **Review each diff for behavior changes and run the existing test suite when verification is authorized.** Do not combine a large restructure with a feature redesign or visual refresh.
+
+## Astra handoff prompt
+
+> Refactor `Norazi-LCB/math-quiz` following `docs/SOLID_KNUTHIFY_PREP.md`. Start with a review and a proposed module map. Then work in small, reviewable phases, preserving existing browser behavior, persisted game-state compatibility, routes, DOM selectors, and test-visible globals. Apply SOLID through small modules and narrow dependencies. Interpret “Knuthify” as compact literate-programming explanations for subtle math and state invariants. Do not change quiz rules, question content, UI design, dependencies, or build workflow as part of this refactor. Keep `old_core.html` untouched unless its active use is demonstrated. Before each phase, list the files and behavior at risk; after each phase, summarize the diff and any compatibility facade that remains. Use existing tests as regression checks when verification is authorized; do not mask failures by weakening or removing assertions.
+
+## Out of scope for the prep branch
+
+- Rewriting or deleting historical files.
+- Changing question difficulty, scoring, timing, copy, layout, or stored-data formats.
+- Introducing a bundler, framework, or new runtime dependency.
+- Running Astra or changing the default branch.
+
+## Clarification
+
+The meaning of “Knuthify” is currently taken to mean literate-programming-style explanations. If the intended meaning is algorithm optimization associated with Knuth, update this brief before the Astra pass.
