@@ -1,8 +1,8 @@
 // Revision looks at the latest five observations per skill, in journal order.
 // A recent error is a reason to revisit a skill, not a mastery diagnosis.
-const PRACTICE_TOPICS = ['MULT','ADD','SUB','DIV','MISSING','DECIMAL','PERCENT','RATIO','ALGEBRA','INTEGER_ORDER','FRAC','MONEY','TIME'];
+const PRACTICE_TOPICS = ['MULT','ADD','SUB','DIV','MISSING','DECIMAL','PERCENT','RATIO','ALGEBRA','INTEGER_ORDER','FRAC','MONEY','TIME','MEASUREMENT'];
 const PRACTICE_LEVELS = ['EASY','MEDIUM','HARD'];
-const ADAPTIVE_TOPICS = ['FRAC','MONEY','TIME'];
+const ADAPTIVE_TOPICS = ['FRAC','MONEY','TIME','MEASUREMENT'];
 
 function planPracticeRevision(rows, playerId) {
   const skills = new Map();

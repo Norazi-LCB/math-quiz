@@ -37,6 +37,7 @@ the exercised behavior, not full manual acceptance on every device.
 | 11: Individual practice | Learner selection, manual topic/level, recent-error revision, correct/wrong feedback, ten-question results, abort/reload, practice evidence and unchanged competition. |
 | 12: Adaptive practice and mastery | Learner-specific starting levels, five-answer promotion/hold/demotion, fallback actual difficulty, fixed-level practice, recent mastery status and unchanged multiplayer. |
 | 13: Time, Clocks & Calendars | Analogue clock positions, hour/minute and weekday conversion, 12/24h, timetable, month and leap-year boundaries, 3 difficulty levels, fair turns, save/resume, adaptive/targeted practice and mastery. |
+| 14: Measurement & Unit Conversions | All metric conversions, decimal values, mixed-unit real-world arithmetic, fair turns, independent preference and resume, adaptive difficulty, targeted revision and mastery. |
 
 ## 1. Setup (Windows PowerShell)
 
@@ -71,9 +72,9 @@ npm run test:core
 npm run test:fractions
 ```
 
-At Phase 13: 170 Node tests, 7,500 seeded money questions + 45 boundary cases,
-7,500 seeded time questions + 45 boundary cases (both within the Node suite,
-plus targeted calendar/clock cases), and 7,000 advanced fraction questions.
+At Phase 14: 185 Node tests including 7,500 seeded questions and 45 boundary
+cases each for Money, Time and Measurement (plus targeted assertions), and
+7,000 advanced fraction questions.
 Later phases add tests; use the actual totals and require zero failures.
 
 ## 3. Browser tests
@@ -120,7 +121,8 @@ npx playwright show-report
 
 View or retain the desktop report before running mobile if you need both reports;
 the next run can overwrite it. Phase 10 CI previously passed 32 Chromium tests. Phase 11 adds one browser
-regression; Phase 12 adds another and Phase 13 adds four (38 total), pending local verification.
+regression; Phase 12 adds another, Phase 13 adds four and Phase 14 adds four
+(42 total), pending local verification.
 
 ## 4. Manual device verification
 
@@ -167,6 +169,11 @@ origins and profiles.
 - [ ] Time Hard: overnight and multi-day intervals, leap-year February including century years, date/year boundaries and backward weekday offsets.
 - [ ] Time competition: 5 different skills per turn, 15 questions per player, independent preference and correct resume, visible clock and worked solutions.
 - [ ] Time individual practice: fixed levels, Adaptive, targeted revision and recent mastery; clock visual is marked as shown evidence.
+- [ ] Measurement Easy: cm/mm, m/cm, km/m, kg/g and L/mL conversions.
+- [ ] Measurement Medium: decimal mm/m, m/km, g/kg, L/mL and compound m/cm; verify 1 mm = 0.001 m, 1 g = 0.001 kg and no equivalent choices.
+- [ ] Measurement Hard: trail distances (including kilometre carry), flour remaining (including borrowing), ribbon comparison, liquid volume and equal shares.
+- [ ] Measurement competition: 5 distinct skills per turn, 15 questions per player, independent saved level and resume, correct units and worked solutions.
+- [ ] Measurement individual practice: fixed levels, Adaptive up/hold/down, targeted revision and mastery isolated by learner/topic; no match points.
 - [ ] Responsive screen: no clipped prompts, overflowing choices, unusable pad or hidden buttons; test portrait/landscape.
 - [ ] Repeat on real Chromium, Firefox, Safari, Android Chrome and iOS Safari.
 

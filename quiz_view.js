@@ -269,6 +269,8 @@ function createQuizView(
           ? 'Example:\n3 × RM4.50 = RM13.50\nRM20.00 − RM13.50 = RM6.50'
           : q.meta?.topic === 'TIME'
           ? 'Example:\n1 hour = 60 minutes\n09:40 + 35 min = 10:15'
+          : q.meta?.topic === 'MEASUREMENT'
+          ? 'Example:\n1 m = 100 cm\n2 m 35 cm = 235 cm'
           : 'Example:\n  10/11 × 3/10\n  = 10/11 × 10/3\n  = 100/33\n  = 3 1/33';
       }
     }

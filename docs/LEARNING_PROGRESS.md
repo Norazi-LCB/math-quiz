@@ -78,3 +78,4 @@ retained slots; expired records are unavailable for analysis.
 [Individual practice and targeted revision (Phase 11)](PRACTICE_MODULE.md) also uses this journal.
 [Phase 12 adaptive difficulty and recent mastery evidence](ADAPTIVE_MASTERY.md) derive from the same journal.
 [Phase 13 Time, Clocks & Calendars](TIME_MODULE.md) supports all three levels and the same adaptive and mastery rules.
+[Phase 14 Measurement & Unit Conversions](MEASUREMENT_MODULE.md) adds three levels with the same evidence contract.

@@ -5,6 +5,7 @@ const numericTools = createNumericQuestionTools(questionTools);
 const topicQuestions = createTopicQuestions(questionTools, numericTools);
 const moneyQuestions = createMoneyQuestions(questionTools, numericTools);
 const timeQuestions = createTimeQuestions(questionTools, numericTools);
+const measurementQuestions = createMeasurementQuestions(questionTools, numericTools);
 const algebraQuestions = createAlgebraQuestions(questionTools, numericTools);
 const easyFractionQuestions = createEasyFractionQuestions(questionTools, fmtFrac);
 const mediumFractionQuestions = createMediumFractionQuestions(questionTools, {
@@ -21,11 +22,13 @@ const questionRegistry = createQuestionRegistry(questionTools, {
   ALGEBRA: () => generateAlgebraQuestion(),
   INTEGER_ORDER: () => generateIntegerOrderQuestion(),
   MONEY: turn => generateMoneyQuestion(moneyLevel, turn && questionRegistry.matchTopic(moneyQuestions.subtypes(moneyLevel), turn)),
-  TIME: turn => generateTimeQuestion(timeLevel, turn && questionRegistry.matchTopic(timeQuestions.subtypes(timeLevel), turn))
+  TIME: turn => generateTimeQuestion(timeLevel, turn && questionRegistry.matchTopic(timeQuestions.subtypes(timeLevel), turn)),
+  MEASUREMENT: turn => generateMeasurementQuestion(measurementLevel, turn && questionRegistry.matchTopic(measurementQuestions.subtypes(measurementLevel), turn))
 });
 
 function generateMoneyQuestion(level = moneyLevel, subtype) { return moneyQuestions.generate(level, subtype); }
 function generateTimeQuestion(level = timeLevel, subtype) { return timeQuestions.generate(level, subtype); }
+function generateMeasurementQuestion(level = measurementLevel, subtype) { return measurementQuestions.generate(level, subtype); }
 
 function nextMixedTopic() { return questionRegistry.nextMixedTopic(); }
 function nextAlgebraTopic() { return questionRegistry.nextAlgebraTopic(); }
@@ -101,12 +104,14 @@ let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
 let fractionLevel = "EASY";
 let moneyLevel = "EASY";
 let timeLevel = "EASY";
+let measurementLevel = "EASY";
 
 // New three-level topics have independent preferences. The legacy fraction
 // path stays separate because its setup/resume behavior predates these modes.
 const topicLevelSettings = new Map([
   ['MONEY', {get:()=>moneyLevel,set:level=>{moneyLevel=level},read:quizStorage.readMoneyLevel,save:quizStorage.saveMoneyLevel}],
-  ['TIME', {get:()=>timeLevel,set:level=>{timeLevel=level},read:quizStorage.readTimeLevel,save:quizStorage.saveTimeLevel}]
+  ['TIME', {get:()=>timeLevel,set:level=>{timeLevel=level},read:quizStorage.readTimeLevel,save:quizStorage.saveTimeLevel}],
+  ['MEASUREMENT', {get:()=>measurementLevel,set:level=>{measurementLevel=level},read:quizStorage.readMeasurementLevel,save:quizStorage.saveMeasurementLevel}]
 ]);
 function selectTopicLevel(setting, override='') {
   const fallback=PRACTICE_LEVELS.includes(override)?override:setting.get();
@@ -448,7 +453,7 @@ function endGame() {
 }
 
 function saveGameState() {
-  quizStorage.saveGame({ currentMode, fractionLevel, moneyLevel, timeLevel, currentPlayerIndex, qPerPlayer, matchId, players });
+  quizStorage.saveGame({ currentMode, fractionLevel, moneyLevel, timeLevel, measurementLevel, currentPlayerIndex, qPerPlayer, matchId, players });
 }
 
 function loadGameState() {
@@ -458,6 +463,7 @@ function loadGameState() {
     fractionLevel = saved.fractionLevel;
     if (saved.currentMode === 'MONEY') moneyLevel = saved.moneyLevel;
     if (saved.currentMode === 'TIME') timeLevel = saved.timeLevel;
+    if (saved.currentMode === 'MEASUREMENT') measurementLevel = saved.measurementLevel;
     currentPlayerIndex = saved.currentPlayerIndex;
     const roundRobinConfig = getRoundRobinConfig();
     qPerPlayer = QuizSession.blockSize(roundRobinConfig, saved.qPerPlayer);
@@ -475,7 +481,7 @@ function saveSessionToHistory(rankedPlayers) {
   // Keep the assigned ID even if the subsequent storage write fails.
   matchId = identity.id;
   quizHistory.append(identity, rankedPlayers, {
-    config: GAME_CONFIG, roundConfig: getRoundRobinConfig(), qPerPlayer, currentMode, fractionLevel, moneyLevel, timeLevel
+    config: GAME_CONFIG, roundConfig: getRoundRobinConfig(), qPerPlayer, currentMode, fractionLevel, moneyLevel, timeLevel, measurementLevel
   });
 }
 
@@ -780,13 +786,14 @@ const fractionPracticeRoutes={
     addDiff:generateMediumAddDiffQuestion,subDiff:generateMediumSubDiffQuestion,
     compare:generateMediumCompareQuestion,mixedToImproper:generateMediumMixedToImproperQuestion}
 };
+const levelledTopicModules = new Map([['MONEY',moneyQuestions],['TIME',timeQuestions],['MEASUREMENT',measurementQuestions]]);
 const practiceController = createPracticeController({
   document, roster: QuizSession.createPlayers(GAME_CONFIG.players,null,GAME_CONFIG.defaultQuestionsPerPlayer),
   readAttempts: () => tryLearning(() => quizAssessment.list(),null),
   record: row => tryLearning(() => quizAssessment.record(row),false),
   skillPool: (topic,level) => {
-    if (topic==='MONEY') return moneyQuestions.subtypes(level);
-    if (topic==='TIME') return timeQuestions.subtypes(level);
+    const module=levelledTopicModules.get(topic);
+    if (module) return module.subtypes(level);
     if (level==='HARD') return window.AdvancedFractionEngine?.SUBTYPES || [];
     return Object.keys(fractionPracticeRoutes[level]);
   },
@@ -799,7 +806,7 @@ const practiceController = createPracticeController({
       const routes=fractionPracticeRoutes[target.difficulty];
       return routes&&Object.hasOwn(routes,target.subtype)?routes[target.subtype]():generateFractionQuestion(target.difficulty);
     }
-    const module=target.topic==='MONEY'?moneyQuestions:target.topic==='TIME'?timeQuestions:null;
+    const module=levelledTopicModules.get(target.topic);
     if (module) {
       const subtype=module.subtypes(target.difficulty).includes(target.subtype)?target.subtype:undefined;
       return module.generate(target.difficulty,subtype);

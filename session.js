@@ -1,7 +1,7 @@
 // Session rules return values. The page applies changes to its live player objects.
 const QuizSession = (() => {
   function scoreMultiplier(mode, level, levels) {
-    return ['FRAC','MONEY','TIME'].includes(mode) ? levels[level]?.scoreMultiplier || 1 : 1;
+    return ['FRAC','MONEY','TIME','MEASUREMENT'].includes(mode) ? levels[level]?.scoreMultiplier || 1 : 1;
   }
 
   function scoreAnswer(player, chosen, correct, seconds, multiplier) {
@@ -67,7 +67,7 @@ const QuizSession = (() => {
 
   function roundConfig(mode, level, hard, mixed) {
     if (isHardFraction(mode, level)) return hard;
-    if (['TOPIC_MIXED','ALGEBRA_MIXED','MONEY','TIME'].includes(mode)) return mixed;
+    if (['TOPIC_MIXED','ALGEBRA_MIXED','MONEY','TIME','MEASUREMENT'].includes(mode)) return mixed;
     return null;
   }
 

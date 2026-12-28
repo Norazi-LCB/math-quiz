@@ -36,7 +36,7 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
   function append({ id, date }, rankedPlayers, settings) {
     const history = storedRows();
     if (id && history.some(row => row?.id === id)) return;
-    const { config, roundConfig, qPerPlayer, currentMode, fractionLevel, moneyLevel, timeLevel } = settings;
+    const { config, roundConfig, qPerPlayer, currentMode, fractionLevel, moneyLevel, timeLevel, measurementLevel } = settings;
     // A save records the block size. A completed match records the full
     // question count per player and the round breakdown when applicable.
     const totalQ = matchSize(roundConfig, qPerPlayer);
@@ -59,6 +59,7 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
         fractionLevel,
         ...(currentMode === 'MONEY' ? { moneyLevel } : {}),
         ...(currentMode === 'TIME' ? { timeLevel } : {}),
+        ...(currentMode === 'MEASUREMENT' ? { measurementLevel } : {}),
         ...(roundConfig ? {
           rounds: roundConfig.rounds,
           questionsPerRound: roundConfig.questionsPerRound,

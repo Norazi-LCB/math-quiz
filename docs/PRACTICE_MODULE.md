@@ -17,7 +17,7 @@ then number of errors; rotate through the ranked skills over a ten-question
 session. The plan is frozen at session start, so a mistake is not repeatedly
 inserted into an active session. A new session recalculates the plan.
 
-Generate new operands rather than replaying old prompts. Money supports
+Generate new operands rather than replaying old prompts. Money, Time and Measurement support
 direct subtype selection; the other families use the shared generator and a
 bounded search of at most 40 questions for the requested skill. If a retired
 subtype or unavailable Hard fraction engine prevents an exact match, label

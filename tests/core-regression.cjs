@@ -1862,3 +1862,183 @@ test('Time targeted revision uses the delivered skill and can establish recent m
   assert.ok(progressRows(storage).every(r=>r.playerId==='player-2'&&r.source==='practice'));
   assert.deepEqual(history(),[]);
 });
+
+for (const [level,multiplier] of [['EASY',1],['MEDIUM',1.15],['HARD',1.3]]) {
+  test('Measurement ' + level + ' completes fair rounds, saves difficulty and records learning evidence', () => {
+    const {page,get,run,storage,savedGame,history,advance}=quiz('MEASUREMENT',level);
+    const generate=page.generateQuestion;
+    let q;
+    page.generateQuestion=()=> (q=generate());
+    get('startBtn').click();
+    const skills=[[],[],[],[]];
+    const block=run('qPerPlayer');
+    const roundConfig=run('getRoundRobinConfig()');
+    assert.equal(block,5);
+    assert.equal(roundConfig.rounds,3);
+    assert.equal(roundConfig.totalQuestionsPerPlayer,15);
+    assert.ok(!get('.working-pad').classList.contains('hidden'));
+    for(let r=0;r<3;r++) {
+      for(let i=0;i<4;i++) {
+        if(r||i) get('proceedBtn').click();
+        assert.equal(run('currentPlayerIndex'),i);
+        const turn=[];
+        for(let n=0;n<block;n++) {
+          assert.equal(q.meta.topic,'MEASUREMENT');
+          assert.equal(q.meta.difficulty,level);
+          assert.equal(q.options.length,4);
+          assert.ok(q.questionText.length>0);
+          turn.push(q.meta.subtype);
+          if(!r&&!i&&!n) {
+            assert.equal(page.getScoreMultiplier(q),multiplier);
+            page.saveGameState();
+            const resumed=quiz('MEASUREMENT','EASY',savedGame(),Object.fromEntries(storage));
+            resumed.get('startBtn').click();
+            resumed.get('proceedBtn').click();
+            assert.equal(resumed.run('measurementLevel'),level);
+            assert.equal(resumed.page.generateQuestion().meta.subtype,q.meta.subtype);
+          }
+          get('choices').children[q.options.indexOf(q.correct)].onclick();
+          const state=savedGame();
+          assert.equal(state.measurementLevel,level);
+          assert.equal(state.players[i].score,r*block+n+1);
+          advance();
+        }
+        assert.equal(new Set(turn).size,5);
+        skills[i].push(...turn);
+        assert.equal(get('finishSummary').classList.contains('hidden'),false);
+        get('proceedBtn').click();
+      }
+    }
+    assert.equal(savedGame(),null);
+    assert.equal(history().length,1);
+    const [match]=history();
+    assert.equal(match.config.currentMode,'MEASUREMENT');
+    assert.equal(match.config.measurementLevel,level);
+    assert.equal(match.config.qPerPlayer,15);
+    assert.ok(match.players.every(p=>p.score===15));
+    for(const list of skills) assert.deepEqual([...list].sort(),[...skills[0]].sort());
+    assert.equal(new Set(skills[0]).size,5);
+    const rows=progressRows(storage);
+    assert.equal(rows.length,60);
+    assert.ok(rows.every(row=>row.topic==='MEASUREMENT' && row.difficulty===level && row.isCorrect));
+    assert.equal(new Set(rows.map(row=>row.playerId)).size,4);
+  });
+}
+
+
+test('Measurement preferences persist independently of Money and Fractions and reject invalid saved level',()=>{
+  const {get,run,storage}=quiz('MEASUREMENT','HARD',undefined,{
+    selectedMoneyLevel:'MEDIUM',selectedFractionLevel:'MEDIUM',selectedTimeLevel:'MEDIUM',selectedMeasurementLevel:'EASY'
+  });
+  assert.ok(get('mode:MEASUREMENT').classList.contains('active'));
+  assert.ok(get('level:HARD').classList.contains('active'));
+  get('startBtn').click();
+  assert.equal(run('measurementLevel'),'HARD');
+  assert.equal(storage.get('selectedMeasurementLevel'),'HARD');
+  assert.equal(storage.get('selectedMoneyLevel'),'MEDIUM');
+  assert.equal(storage.get('selectedFractionLevel'),'MEDIUM');
+  assert.equal(storage.get('selectedTimeLevel'),'MEDIUM');
+  const second=quiz('MONEY','MEDIUM',undefined,Object.fromEntries(storage));
+  second.get('mode:MEASUREMENT').click();
+  assert.ok(second.get('level:HARD').classList.contains('active'));
+  second.get('level:EASY').click();
+  assert.equal(second.storage.get('selectedMeasurementLevel'),'EASY');
+  second.get('mode:MONEY').click();
+  assert.ok(second.get('level:MEDIUM').classList.contains('active'));
+  const invalid={...legacyGame(),currentMode:'MEASUREMENT',measurementLevel:'BROKEN'};
+  const recovery=quiz('MEASUREMENT','INVALID',invalid,{selectedMeasurementLevel:'BROKEN'});
+  assert.equal(recovery.page.loadGameState(),false);
+  assert.deepEqual(recovery.savedGame(),invalid);
+  assert.equal(recovery.run('measurementLevel'),'EASY');
+});
+
+test('Measurement adaptive practice advances from Easy to Medium and records mastery for observed skills',()=>{
+  const {get,run,storage}=quiz('MULT');
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-1';
+  get('practiceTopic').value='MEASUREMENT';
+  get('practiceLevel').value='ADAPTIVE';
+  get('practiceStart').click();
+  const seen=new Set();
+  for(let i=0;i<5;i++){
+    const q=run('practiceController.currentQuestion()');
+    assert.equal(q.meta.topic,'MEASUREMENT');
+    assert.equal(q.meta.difficulty,'EASY');
+    seen.add(q.meta.subtype);
+    get('practiceChoices').children[q.options.indexOf(q.correct)].onclick();
+    get('practiceNext').click();
+  }
+  assert.equal(seen.size,5);
+  assert.equal(run('practiceController.currentQuestion().meta.difficulty'),'MEDIUM');
+  assert.equal(run("adaptiveStartLevel(quizAssessment.list(),'player-1','MEASUREMENT')"),'MEDIUM');
+  assert.equal(run("adaptiveStartLevel(quizAssessment.list(),'player-2','MEASUREMENT')"),'EASY');
+  assert.equal(run('quizAssessment.summary()[0].skills.length'),5);
+  assert.ok(run('quizAssessment.summary()[0].skills.every(s=>s.mastery.status==="building")'));
+  assert.equal(progressRows(storage).length,5);
+});
+
+test('Measurement targeted revision uses the delivered skill and can establish recent mastery without match points',()=>{
+  const {get,run,storage,history}=quiz('MULT');
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-2';
+  get('practiceTopic').value='MEASUREMENT';
+  get('practiceLevel').value='HARD';
+  get('practiceStart').click();
+  const original=run('practiceController.currentQuestion()');
+  assert.equal(original.meta.difficulty,'HARD');
+  get('practiceChoices').children[original.options.findIndex(v=>v!==original.correct)].onclick();
+  get('practiceExit').click();
+  get('practiceBtn').click();
+  get('practiceLearner').value='player-2';
+  get('practiceTopic').value='REVISION';
+  get('practiceStart').click();
+  for(let i=0;i<5;i++){
+    const q=run('practiceController.currentQuestion()');
+    assert.equal(q.meta.topic,'MEASUREMENT');
+    assert.equal(q.meta.subtype,original.meta.subtype);
+    assert.equal(q.meta.difficulty,'HARD');
+    get('practiceChoices').children[q.options.indexOf(q.correct)].onclick();
+    get('practiceNext').click();
+  }
+  const skill=run('quizAssessment.summary()[0].skills[0]');
+  assert.equal(skill.attempts,6);
+  assert.equal(skill.mastery.status,'demonstrated');
+  assert.equal(skill.mastery.correct,5);
+  assert.equal(skill.practiceAttempts,6);
+  assert.ok(progressRows(storage).every(r=>r.playerId==='player-2'&&r.source==='practice'));
+  assert.deepEqual(history(),[]);
+});
+
+test('Measurement adaptive reaches Hard across reload, demotes after weak evidence and remains isolated by learner and topic',()=>{
+  const first=quiz('MULT');
+  function start({get}) {
+    get('practiceBtn').click();
+    get('practiceLearner').value='player-1';
+    get('practiceTopic').value='MEASUREMENT';
+    get('practiceLevel').value='ADAPTIVE';
+    get('practiceStart').click();
+  }
+  function block({get,run},level,correct){
+    const skills=new Set();
+    for(let i=0;i<5;i++){
+      const q=run('practiceController.currentQuestion()');
+      assert.equal(q.meta.difficulty,level);
+      skills.add(q.meta.subtype);
+      get('practiceChoices').children[q.options.findIndex(v=>correct?v===q.correct:v!==q.correct)].onclick();
+      get('practiceNext').click();
+    }
+    assert.equal(skills.size,5);
+  }
+  start(first);
+  block(first,'EASY',true);
+  block(first,'MEDIUM',true);
+  const next=quiz('MULT','EASY',undefined,Object.fromEntries(first.storage));
+  start(next);
+  block(next,'HARD',false);
+  block(next,'MEDIUM',false);
+  assert.equal(next.run("adaptiveStartLevel(quizAssessment.list(),'player-1','MEASUREMENT')"),'EASY');
+  for(const topic of ['TIME','MONEY'])assert.equal(next.run("adaptiveStartLevel(quizAssessment.list(),'player-1','"+topic+"')"),'EASY');
+  assert.equal(next.run("adaptiveStartLevel(quizAssessment.list(),'player-2','MEASUREMENT')"),'EASY');
+  assert.equal(next.savedGame(),null);
+  assert.deepEqual(next.history(),[]);
+});

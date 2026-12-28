@@ -1,7 +1,7 @@
 # Phase 12 — Adaptive difficulty and mastery evidence
 
 Adaptive difficulty is opt-in in **Individual practice**. Select a learner,
-Fractions, Money or [Time (Phase 13)](TIME_MODULE.md), then Adaptive. Manual Easy/Medium/Hard, targeted revision,
+Fractions, Money, [Time (Phase 13)](TIME_MODULE.md) or [Measurement (Phase 14)](MEASUREMENT_MODULE.md), then Adaptive. Manual Easy/Medium/Hard, targeted revision,
 and the multiplayer competition remain unchanged. Other practice topics have
 one established difficulty and cannot be promoted to a nonexistent generator.
 

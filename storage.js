@@ -5,6 +5,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   const levelKey = 'selectedFractionLevel';
   const moneyLevelKey = 'selectedMoneyLevel';
   const timeLevelKey = 'selectedTimeLevel';
+  const measurementLevelKey = 'selectedMeasurementLevel';
   const validTopicLevel = level => ['EASY','MEDIUM','HARD'].includes(level);
   const learningKey = 'mathQuizLearningV1';
 
@@ -36,11 +37,14 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   const saveMoneyLevel = level => saveTopicLevel(moneyLevelKey, level);
   const readTimeLevel = (override, fallback) => readTopicLevel(timeLevelKey, override, fallback);
   const saveTimeLevel = level => saveTopicLevel(timeLevelKey, level);
+  const readMeasurementLevel = (override, fallback) => readTopicLevel(measurementLevelKey, override, fallback);
+  const saveMeasurementLevel = level => saveTopicLevel(measurementLevelKey, level);
 
-  function saveGame({ currentMode, fractionLevel, moneyLevel, timeLevel, currentPlayerIndex, qPerPlayer, matchId, players }) {
+  function saveGame({ currentMode, fractionLevel, moneyLevel, timeLevel, measurementLevel, currentPlayerIndex, qPerPlayer, matchId, players }) {
     const game = {
       currentMode, fractionLevel, ...(currentMode === 'MONEY' ? { moneyLevel } : {}),
       ...(currentMode === 'TIME' ? { timeLevel } : {}),
+      ...(currentMode === 'MEASUREMENT' ? { measurementLevel } : {}),
       currentPlayerIndex, qPerPlayer, matchId,
       players: players.map(p => ({
         id: p.id, name: p.name,
@@ -83,6 +87,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
           (saved.matchId != null && typeof saved.matchId !== 'string') ||
           (saved.currentMode === 'MONEY' && !validTopicLevel(saved.moneyLevel)) ||
           (saved.currentMode === 'TIME' && !validTopicLevel(saved.timeLevel)) ||
+          (saved.currentMode === 'MEASUREMENT' && !validTopicLevel(saved.measurementLevel)) ||
           !Number.isInteger(saved.currentPlayerIndex) || saved.currentPlayerIndex < 0 ||
           saved.currentPlayerIndex >= saved.players.length) {
         throw new TypeError('Invalid saved roster or current player');
@@ -94,6 +99,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
         fractionLevel: saved.fractionLevel || 'EASY',
         moneyLevel: saved.currentMode === 'MONEY' ? saved.moneyLevel : undefined,
         timeLevel: saved.currentMode === 'TIME' ? saved.timeLevel : undefined,
+        measurementLevel: saved.currentMode === 'MEASUREMENT' ? saved.measurementLevel : undefined,
         currentPlayerIndex: saved.currentPlayerIndex,
         qPerPlayer: saved.qPerPlayer,
         matchId: saved.matchId,
@@ -118,7 +124,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
 
   return {
     readLearning, writeLearning, clearLearning,
-    readSetup, readLevel, saveMode, saveLevel, readMoneyLevel, saveMoneyLevel, readTimeLevel, saveTimeLevel, saveGame, recoverGame, clearGame,
+    readSetup, readLevel, saveMode, saveLevel, readMoneyLevel, saveMoneyLevel, readTimeLevel, saveTimeLevel, readMeasurementLevel, saveMeasurementLevel, saveGame, recoverGame, clearGame,
     readHistory, writeHistory, clearHistory
   };
 }
