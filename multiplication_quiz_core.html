@@ -10,6 +10,7 @@
   <script src="session.js"></script>
   <script src="storage.js"></script>
   <script src="history.js"></script>
+  <script src="admin_view.js"></script>
   <script src="solutions.js"></script>
   <script src="questions/registry.js"></script>
   <script src="questions/arithmetic.js"></script>
@@ -1047,19 +1048,7 @@
       function loadLeaderboard() {
         const list = quizHistory.leaderboard(quizHistory.readMatches());
 
-        historyList.innerHTML = "";
-        if (list.length === 0) {
-          historyList.innerHTML = "<p>No data yet.</p>";
-          return;
-        }
-
-        list.forEach((entry, index) => {
-          const div = document.createElement('div');
-          div.className = "history-item";
-          div.innerHTML =
-            `<strong>#${index + 1} ${entry.name}</strong> – ${entry.totalPoints} pts (from ${entry.sessions} matches)`;
-          historyList.appendChild(div);
-        });
+        adminView.renderLeaderboard(list);
       }
 
       // ====== Init ======
@@ -1113,7 +1102,7 @@
 
         showLeaderboardBtn.addEventListener('click', () => {
           loadLeaderboard();
-          leaderboardDiv.classList.remove('hidden');
+          adminView.showLeaderboard();
         });
 
         // Restore saved mode, optionally overridden by URL query params
@@ -1205,22 +1194,29 @@
       const submitPasswordBtn = document.getElementById('submitPasswordBtn');
       const cancelPasswordBtn = document.getElementById('cancelPasswordBtn');
 
+      const adminView = createAdminView(
+        { document, historyList, leaderboardDiv, passwordModal, adminPasswordInput, adminPanel },
+        {
+          rankPlayers: QuizSession.rankPlayers,
+          newestFirst: quizHistory.newestFirst,
+          playerStats: quizHistory.playerStats,
+          playerMetrics: quizHistory.playerMetrics,
+          formatDate: timestamp => new Date(timestamp).toLocaleString()
+        }
+      );
+
       document.getElementById('adminBtn').addEventListener('click', () => {
-        passwordModal.classList.remove('hidden');
-        adminPasswordInput.value = "";
-        adminPasswordInput.focus();
+        adminView.promptPassword();
       });
 
       function checkPassword() {
         const password = adminPasswordInput.value;
         if (password === "6221") {
-          passwordModal.classList.add('hidden');
-          adminPanel.classList.remove('hidden');
+          adminView.openDashboard();
           renderAdminDashboard();
         } else {
           alert("Incorrect password!");
-          adminPasswordInput.value = "";
-          adminPasswordInput.focus();
+          adminView.resetPassword();
         }
       }
 
@@ -1231,17 +1227,13 @@
       });
 
       cancelPasswordBtn.addEventListener('click', () => {
-        passwordModal.classList.add('hidden');
+        adminView.hidePassword();
       });
 
       // Tab Switching
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
-          btn.classList.add('active');
-          document.getElementById(btn.dataset.tab).classList.add('active');
+          adminView.selectTab(btn);
         });
       });
 
@@ -1252,98 +1244,15 @@
       }
 
       function showMatchDetails(players) {
-        const modal = document.getElementById('matchDetailsModal');
-        const content = document.getElementById('matchDetailsContent');
-
-        // Parse JSON if string
-        const decoded = typeof players === 'string' ? JSON.parse(players) : players;
-
-        const sorted = QuizSession.rankPlayers(decoded);
-
-        let html = `
-          <table>
-            <thead>
-              <tr>
-                <th>Rank</th>
-                <th>Player</th>
-                <th>Points</th>
-                <th>Correct</th>
-                <th>Avg Time (s)</th>
-              </tr>
-            </thead>
-            <tbody>
-        `;
-
-        sorted.forEach((p, idx) => {
-          const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
-          html += `
-            <tr>
-              <td>${idx + 1}</td>
-              <td>${p.name}</td>
-              <td>${p.points}</td>
-              <td>${p.score}/${p.questionsDone}</td>
-              <td>${avg}</td>
-            </tr>
-          `;
-        });
-
-        html += "</tbody></table>";
-        content.innerHTML = html;
-        modal.classList.remove('hidden');
+        return adminView.showMatchDetails(players);
       }
 
       function renderMatchHistoryTable(history) {
-        const tbody = document.querySelector('#matchHistoryTable tbody');
-        tbody.innerHTML = "";
-
-        if (history.length === 0) {
-          tbody.innerHTML = "<tr><td colspan='4'>No matches recorded.</td></tr>";
-          return;
-        }
-
-        const sorted = quizHistory.newestFirst(history);
-
-        sorted.forEach(match => {
-          const date = new Date(match.timestamp).toLocaleString();
-          const winner = match.players[0];
-          const playerCount = match.players.length;
-
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${date}</td>
-            <td><strong>${winner.name}</strong> (${winner.points})</td>
-            <td>${playerCount}</td>
-            <td><button class="small-btn" onclick='showMatchDetails(${JSON.stringify(match.players)})'>View</button></td>
-          `;
-          tbody.appendChild(tr);
-        });
+        adminView.renderMatchHistoryTable(history);
       }
 
       function renderPlayerStatsTable(history) {
-        const tbody = document.querySelector('#playerStatsTable tbody');
-        tbody.innerHTML = "";
-
-        if (history.length === 0) {
-          tbody.innerHTML = "<tr><td colspan='7'>No data available.</td></tr>";
-          return;
-        }
-
-        const sortedStats = quizHistory.playerStats(history);
-
-        sortedStats.forEach((p, index) => {
-          const { winRate, avgPts, accuracy } = quizHistory.playerMetrics(p);
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>#${index + 1}</td>
-            <td>${p.name}</td>
-            <td>${p.matches}</td>
-            <td>${p.wins}</td>
-            <td>${winRate}</td>
-            <td>${avgPts}</td>
-            <td>${accuracy}</td>
-          `;
-          tbody.appendChild(tr);
-        });
+        adminView.renderPlayerStatsTable(history);
       }
 
       document.getElementById('clearHistoryBtn').addEventListener('click', () => {
