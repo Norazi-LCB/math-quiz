@@ -44,7 +44,7 @@ function getHardFracTotalRounds() {
   return HARD_FRAC_CONFIG.rounds;
 }
 
-// ===========================================
+// Bind browser dependencies after the quiz controls have been parsed.
 
 const setupDiv = document.getElementById('setup');
 const gameDiv = document.getElementById('game');
@@ -58,15 +58,6 @@ const quizHistory = createQuizHistory(quizStorage, QuizSession, {
   now: () => new Date(),
   random: () => Math.random()
 });
-
-startBtn.addEventListener('click', event => {
-  // If Hard fractions selected, persist selection but run inline (no redirect)
-  if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
-    quizStorage.saveMode('FRAC');
-    quizStorage.saveLevel('HARD');
-    // continue — the init/start flow will start the game inline
-  }
-}, true);
 
 const scoreboardEl = document.getElementById('scoreboard');
 const currentPlayerNameEl = document.getElementById('currentPlayerName');
@@ -109,17 +100,6 @@ const quizView = createQuizView(
 function clearWorkingPad() { quizView.clearWorkingPad(); }
 function setWorkingPadOpen(open) { quizView.setWorkingPadOpen(open); }
 function updateWorkingPadVisibility(show) { quizView.updateWorkingPadVisibility(show); }
-
-// Wire up working pad controls
-if (workingPadToggleEl) {
-  workingPadToggleEl.addEventListener('click', () => {
-    const isHidden = workingPadPanelEl ? workingPadPanelEl.classList.contains('hidden') : true;
-    setWorkingPadOpen(isHidden);
-  });
-}
-if (workingPadClearEl) {
-  workingPadClearEl.addEventListener('click', () => clearWorkingPad());
-}
 
 // Existing browser callers use these names directly.
 function ensureAudioContext() { QuizCommon.ensureAudioContext(); }
@@ -420,50 +400,135 @@ function loadLeaderboard() {
   adminView.renderLeaderboard(list);
 }
 
-// ====== Init ======
-(function init() {
-  quizView.renderOrder(GAME_CONFIG.players);
-  if (loadGameState()) {
-    const newGameBtn = quizView.showResume();
-    newGameBtn.addEventListener('click', () => {
-      clearGameState();
-      quizView.showStart();
-      newGameBtn.remove();
-      // Reload or reset
-      location.reload();
-    });
-    startBtn.parentNode.appendChild(newGameBtn);
+// ===== ADMIN FUNCTIONALITY =====
+const adminPanel = document.getElementById('adminPanel');
+const passwordModal = document.getElementById('passwordModal');
+const adminPasswordInput = document.getElementById('adminPasswordInput');
+const submitPasswordBtn = document.getElementById('submitPasswordBtn');
+const cancelPasswordBtn = document.getElementById('cancelPasswordBtn');
+
+const adminView = createAdminView(
+  { document, historyList, leaderboardDiv, passwordModal, adminPasswordInput, adminPanel },
+  {
+    rankPlayers: QuizSession.rankPlayers,
+    newestFirst: quizHistory.newestFirst,
+    playerStats: quizHistory.playerStats,
+    playerMetrics: quizHistory.playerMetrics,
+    formatDate: timestamp => new Date(timestamp).toLocaleString()
+  }
+);
+
+function checkPassword() {
+  const password = adminPasswordInput.value;
+  if (password === "6221") {
+    adminView.openDashboard();
+    renderAdminDashboard();
   } else {
-    quizView.showStart();
+    alert("Incorrect password!");
+    adminView.resetPassword();
+  }
+}
+
+function renderAdminDashboard() {
+  const history = quizHistory.readAdminMatches();
+  renderMatchHistoryTable(history);
+  renderPlayerStatsTable(history);
+}
+
+function showMatchDetails(players) {
+  return adminView.showMatchDetails(players);
+}
+
+function renderMatchHistoryTable(history) {
+  adminView.renderMatchHistoryTable(history);
+}
+
+function renderPlayerStatsTable(history) {
+  adminView.renderPlayerStatsTable(history);
+}
+
+const solutionView = createSolutionView({
+  document, workingPadInputEl, simplifyFrac, gcd,
+  escapeHtml: value => QuizCommon.escapeHtml(value),
+  now: () => Date.now()
+});
+
+function smFrac(n, d, color) {
+  return solutionView.smFrac(n, d, color);
+}
+function smPieSVGStr(num, den, r, fillColor, emptyColor, strokeColor) {
+  return solutionView.smPieSVGStr(num, den, r, fillColor, emptyColor, strokeColor);
+}
+function buildConvertArrowSVG(n, d, factor, newN, lcd, color, uid) {
+  return solutionView.buildConvertArrowSVG(n, d, factor, newN, lcd, color, uid);
+}
+function buildSimplifyArrowSVG(resN, lcd, sN, sD, g) {
+  return solutionView.buildSimplifyArrowSVG(resN, lcd, sN, sD, g);
+}
+function buildSmLcdLadder(d1, d2, lcd, color1, color2) {
+  return solutionView.buildSmLcdLadder(d1, d2, lcd, color1, color2);
+}
+function showChalkboardModal(q, onNext) {
+  return solutionView.showChalkboardModal(q, onNext);
+}
+
+function startOrResume() {
+  if (loadGameState()) {
+    quizView.showGame();
+    showPlayerReady();
+    return;
   }
 
-  startBtn.addEventListener('click', () => {
-    if (loadGameState()) {
-      // Resume game
-      quizView.showGame();
-      showPlayerReady();
-    } else {
-      // New game
-      qPerPlayer = QuizSession.blockSize(getRoundRobinConfig(), GAME_CONFIG.defaultQuestionsPerPlayer);
-      initPlayersFromConfig();
+  qPerPlayer = QuizSession.blockSize(getRoundRobinConfig(), GAME_CONFIG.defaultQuestionsPerPlayer);
+  initPlayersFromConfig();
+  if (players.length === 0) {
+    alert("No players defined in config.");
+    return;
+  }
 
-      if (players.length === 0) {
-        alert("No players defined in config.");
-        return;
-      }
+  quizView.showGame();
+  currentPlayerIndex = 0;
+  matchId = null;
+  showQuestion();
+}
 
-      quizView.showGame();
-      currentPlayerIndex = 0;
-      matchId = null;
-      showQuestion();
+function proceedFromSummary() {
+  if (!document.getElementById('finishSummary').classList.contains('hidden')) {
+    quizView.hideSummary();
+
+    const { nextIndex, targets } = QuizSession.advanceTurn(
+      players, currentPlayerIndex, getRoundRobinConfig(), qPerPlayer
+    );
+    if (targets) {
+      players.forEach((p, i) => { p.targetQuestions = targets[i]; });
+      // Existing saves contain the new targets with the previous player's index.
+      saveGameState();
     }
-  });
 
-  showLeaderboardBtn.addEventListener('click', () => {
-    loadLeaderboard();
-    adminView.showLeaderboard();
-  });
+    if (nextIndex === null) {
+      endGame();
+      return;
+    }
+    currentPlayerIndex = nextIndex;
+    showPlayerReady();
+  } else {
+    showQuestion();
+  }
+}
 
+function bindWorkingPad() {
+  if (workingPadToggleEl) {
+    workingPadToggleEl.addEventListener('click', () => {
+      const isHidden = workingPadPanelEl ? workingPadPanelEl.classList.contains('hidden') : true;
+      setWorkingPadOpen(isHidden);
+    });
+  }
+  if (workingPadClearEl) {
+    workingPadClearEl.addEventListener('click', () => clearWorkingPad());
+  }
+}
+
+function bindSetupChoices() {
   // Restore saved mode, optionally overridden by URL query params
   const params = new URLSearchParams(location.search);
   const setupChoice = quizStorage.readSetup(params, currentMode);
@@ -503,132 +568,82 @@ function loadLeaderboard() {
     fractionLevel = quizStorage.readLevel(setupChoice.levelOverride, fractionLevel);
     quizView.markSelection('level', fractionLevel);
   }
-})();
-
-// start button handler is set up inside `init()` to ensure proper new/resume behavior
-
-proceedBtn.addEventListener('click', () => {
-  if (!document.getElementById('finishSummary').classList.contains('hidden')) {
-    quizView.hideSummary();
-
-    const { nextIndex, targets } = QuizSession.advanceTurn(
-      players, currentPlayerIndex, getRoundRobinConfig(), qPerPlayer
-    );
-    if (targets) {
-      players.forEach((p, i) => { p.targetQuestions = targets[i]; });
-      // Existing saves contain the new targets with the previous player's index.
-      saveGameState();
-    }
-
-    if (nextIndex === null) {
-      endGame();
-      return;
-    }
-    currentPlayerIndex = nextIndex;
-    showPlayerReady();
-  } else {
-    showQuestion();
-  }
-});
-
-// ===== ADMIN FUNCTIONALITY =====
-const adminPanel = document.getElementById('adminPanel');
-const passwordModal = document.getElementById('passwordModal');
-const adminPasswordInput = document.getElementById('adminPasswordInput');
-const submitPasswordBtn = document.getElementById('submitPasswordBtn');
-const cancelPasswordBtn = document.getElementById('cancelPasswordBtn');
-
-const adminView = createAdminView(
-  { document, historyList, leaderboardDiv, passwordModal, adminPasswordInput, adminPanel },
-  {
-    rankPlayers: QuizSession.rankPlayers,
-    newestFirst: quizHistory.newestFirst,
-    playerStats: quizHistory.playerStats,
-    playerMetrics: quizHistory.playerMetrics,
-    formatDate: timestamp => new Date(timestamp).toLocaleString()
-  }
-);
-
-document.getElementById('adminBtn').addEventListener('click', () => {
-  adminView.promptPassword();
-});
-
-function checkPassword() {
-  const password = adminPasswordInput.value;
-  if (password === "6221") {
-    adminView.openDashboard();
-    renderAdminDashboard();
-  } else {
-    alert("Incorrect password!");
-    adminView.resetPassword();
-  }
 }
 
-submitPasswordBtn.addEventListener('click', checkPassword);
-
-adminPasswordInput.addEventListener('keypress', (e) => {
-  if (e.key === 'Enter') checkPassword();
-});
-
-cancelPasswordBtn.addEventListener('click', () => {
-  adminView.hidePassword();
-});
-
-// Tab Switching
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    adminView.selectTab(btn);
+function bindAdminControls() {
+  document.getElementById('adminBtn').addEventListener('click', () => {
+    adminView.promptPassword();
   });
-});
+  submitPasswordBtn.addEventListener('click', checkPassword);
 
-function renderAdminDashboard() {
-  const history = quizHistory.readAdminMatches();
-  renderMatchHistoryTable(history);
-  renderPlayerStatsTable(history);
+  adminPasswordInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') checkPassword();
+  });
+
+  cancelPasswordBtn.addEventListener('click', () => {
+    adminView.hidePassword();
+  });
+
+  // Tab Switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      adminView.selectTab(btn);
+    });
+  });
+
+  document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+    if (confirm("Are you sure you want to delete all history? This cannot be undone.")) {
+      quizStorage.clearHistory();
+      alert("History cleared.");
+      renderAdminDashboard();
+      loadLeaderboard();
+    }
+  });
 }
 
-function showMatchDetails(players) {
-  return adminView.showMatchDetails(players);
-}
-
-function renderMatchHistoryTable(history) {
-  adminView.renderMatchHistoryTable(history);
-}
-
-function renderPlayerStatsTable(history) {
-  adminView.renderPlayerStatsTable(history);
-}
-
-document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-  if (confirm("Are you sure you want to delete all history? This cannot be undone.")) {
-    quizStorage.clearHistory();
-    alert("History cleared.");
-    renderAdminDashboard();
+function bindResultControls() {
+  showLeaderboardBtn.addEventListener('click', () => {
     loadLeaderboard();
+    adminView.showLeaderboard();
+  });
+  document.getElementById('playAgainBtn').addEventListener('click', () => location.reload());
+  for (const [button, panel] of [
+    ['closeLeaderboardBtn', 'leaderboard'],
+    ['closeAdminBtn', 'adminPanel'],
+    ['closeMatchDetailsBtn', 'matchDetailsModal']
+  ]) {
+    document.getElementById(button).addEventListener('click', () => {
+      document.getElementById(panel).classList.add('hidden');
+    });
   }
-});
+}
 
-const solutionView = createSolutionView({
-  document, workingPadInputEl, simplifyFrac, gcd,
-  escapeHtml: value => QuizCommon.escapeHtml(value),
-  now: () => Date.now()
-});
+(function initializeQuiz() {
+  // Capture the setup choice before Resume can replace it with the saved mode.
+  startBtn.addEventListener('click', () => {
+    if (isHardFracMode()) {
+      quizStorage.saveMode('FRAC');
+      quizStorage.saveLevel('HARD');
+    }
+  }, true);
+  bindWorkingPad();
+  quizView.renderOrder(GAME_CONFIG.players);
+  if (loadGameState()) {
+    const newGameBtn = quizView.showResume();
+    newGameBtn.addEventListener('click', () => {
+      clearGameState();
+      quizView.showStart();
+      newGameBtn.remove();
+      location.reload();
+    });
+    startBtn.parentNode.appendChild(newGameBtn);
+  } else {
+    quizView.showStart();
+  }
 
-function smFrac(n, d, color) {
-  return solutionView.smFrac(n, d, color);
-}
-function smPieSVGStr(num, den, r, fillColor, emptyColor, strokeColor) {
-  return solutionView.smPieSVGStr(num, den, r, fillColor, emptyColor, strokeColor);
-}
-function buildConvertArrowSVG(n, d, factor, newN, lcd, color, uid) {
-  return solutionView.buildConvertArrowSVG(n, d, factor, newN, lcd, color, uid);
-}
-function buildSimplifyArrowSVG(resN, lcd, sN, sD, g) {
-  return solutionView.buildSimplifyArrowSVG(resN, lcd, sN, sD, g);
-}
-function buildSmLcdLadder(d1, d2, lcd, color1, color2) {
-  return solutionView.buildSmLcdLadder(d1, d2, lcd, color1, color2);
-}
-function showChalkboardModal(q, onNext) {
-  return solutionView.showChalkboardModal(q, onNext);
-}
+  startBtn.addEventListener('click', startOrResume);
+  bindResultControls();
+  bindSetupChoices();
+  proceedBtn.addEventListener('click', proceedFromSummary);
+  bindAdminControls();
+})();

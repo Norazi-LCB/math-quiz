@@ -789,3 +789,24 @@ test('shuffle mutates its input and resolves random draws after setup', () => {
   assert.equal(page.shuffle(list), list);
   assert.deepEqual(list, [2, 3, 4, 1]);
 });
+
+test('replay reloads once and each close button hides only its own panel', () => {
+  const { get, page } = quiz('MULT');
+  let reloads = 0;
+  page.location.reload = () => reloads++;
+  get('playAgainBtn').click();
+  assert.equal(reloads, 1);
+  const controls = [
+    ['closeLeaderboardBtn', 'leaderboard'],
+    ['closeAdminBtn', 'adminPanel'],
+    ['closeMatchDetailsBtn', 'matchDetailsModal']
+  ];
+  for (const [button, target] of controls) {
+    assert.ok(html.includes('id="' + button + '"'));
+    for (const [, panel] of controls) get(panel).classList.remove('hidden');
+    get(button).click();
+    for (const [, panel] of controls) {
+      assert.equal(get(panel).classList.contains('hidden'), panel === target);
+    }
+  }
+});

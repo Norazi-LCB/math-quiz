@@ -185,13 +185,13 @@
       <div class="players-summary" id="resultsTable"></div>
 
       <button id="showLeaderboardBtn">All-time leaderboard (this device)</button>
-      <button onclick="location.reload()">Play again</button>
+      <button id="playAgainBtn">Play again</button>
     </div>
 
     <div id="leaderboard" class="card hidden">
       <h2>All-time leaderboard</h2>
       <div id="historyList"></div>
-      <button onclick="document.getElementById('leaderboard').classList.add('hidden')">
+      <button id="closeLeaderboardBtn">
         Close
       </button>
     </div>
@@ -209,7 +209,7 @@
       <div class="admin-header">
         <h2>Admin Dashboard</h2>
         <button class="close-btn"
-          onclick="document.getElementById('adminPanel').classList.add('hidden')">&times;</button>
+          id="closeAdminBtn">&times;</button>
       </div>
 
       <div class="admin-tabs">
@@ -265,7 +265,7 @@
       <div class="admin-header">
         <h2>Match Details</h2>
         <button class="close-btn"
-          onclick="document.getElementById('matchDetailsModal').classList.add('hidden')">&times;</button>
+          id="closeMatchDetailsBtn">&times;</button>
       </div>
       <div id="matchDetailsContent">
         <!-- Player details will be populated here -->
