@@ -6,7 +6,7 @@ Prepare a behavior-preserving refactor of the browser quiz so its responsibiliti
 
 ## Implementation status
 
-**Phases 6 and 7** moved configuration into [quiz_config.js](../quiz_config.js) and browser orchestration into [quiz_browser.js](../quiz_browser.js). The controller uses shared audio and shuffle functions, binds controls and manages question timing. The [final audit](SOLID_KNUTHIFY_AUDIT.md) records the design findings, regression results and outstanding browser checks.
+**Phases 6 and 7** moved configuration into [quiz_config.js](../quiz_config.js) and browser orchestration into [quiz_browser.js](../quiz_browser.js). The controller uses shared audio and shuffle functions, binds controls and manages question timing. The [final audit](SOLID_KNUTHIFY_AUDIT.md) records the design findings, regression results and the subsequent browser verification pass.
 
 ### Earlier phases
 
@@ -14,11 +14,11 @@ The [Astra review](ASTRA_REVIEW.md) describes the pre-extraction code. Phase 2 a
 
 Phase 3 added ten regression tests against the Phase 2 baseline, then moved scoring, ranking, turn progression and round management into [session.js](../session.js) in separate commits. The module returns decisions and updated values. The page applies them to live players, renders feedback and writes saves.
 
-Match ranking uses points, then elapsed time. Equal results retain turn order. The cumulative leaderboard uses total points alone. At rollover the page still saves the increased targets before switching the player index. An immediate reload can therefore show the previous player. The regression suite records this behavior for a separate fix.
+Match ranking uses points, then elapsed time. Equal results retain turn order. The cumulative leaderboard uses total points alone. The post-audit fix saves the next eligible player with the updated targets before showing the ready screen.
 
 Phase 4 added eleven regression tests before extracting [storage.js](../storage.js) and [history.js](../history.js). Storage handles setup preferences, the `currentGame` snapshot, recovery and access to `multQuizCompetitiveHistoryV1`. History builds ranked match records and calculates leaderboard and admin totals. The page supplies the browser storage, clock and random source. It still handles confirmation before clearing match history.
 
-For round-based games a save records questions per block, while match history records the full count per player. Preserve both formats when reading older data. Malformed history JSON currently produces an empty list for leaderboard and append operations. Admin reads propagate the parse error. This difference is covered by tests.
+For round-based games a save records questions per block, while match history records the full count per player. Preserve both formats when reading older data. Both history views skip unusable records. A malformed history document is preserved on write and the results page warns that the new match could not be saved.
 
 Phase 5 added ten presentation tests before extracting the views. [quiz_view.js](../quiz_view.js) renders setup, turns, questions, answer controls, feedback, the working pad and results. [solutions.js](../solutions.js) renders the chalkboard and its SVG diagrams. It looks up the modal when opened because its markup follows the browser entry point. [admin_view.js](../admin_view.js) renders the leaderboard, dashboard and match details. Phase 6 moved the remaining orchestration into the browser entry point.
 
@@ -26,7 +26,7 @@ The presentation tests use fixed dates and SVG identifiers to check exact markup
 
 Run `npm run test:core` for the Node regression suite and `npm run test:fractions` for the Hard validator. Run `npm run test:e2e` with Playwright and its browsers installed. The core suite uses a minimal DOM simulation and cannot verify browser interaction.
 
-The seeded checks in [core-regression.cjs](../tests/core-regression.cjs) capture 64 questions for each of 16 routes from the original implementation. If a digest changes, compare the actual question streams against the [baseline](https://github.com/Norazi-LCB/math-quiz/commit/47798676e17bf1faadfe5a5f908688f3a5e389b6) before changing expectations. The round rollover save order and distinct Hard fallback paths are recorded as existing behavior. Review any fixes separately.
+The seeded checks in [core-regression.cjs](../tests/core-regression.cjs) capture 64 questions for each of 16 routes from the original implementation. If a digest changes, compare the actual question streams against the [baseline](https://github.com/Norazi-LCB/math-quiz/commit/47798676e17bf1faadfe5a5f908688f3a5e389b6) before changing expectations. The post-audit tests require consistent Medium fallback for either Hard engine failure and correct resume after every handoff.
 
 ## Original snapshot
 

@@ -1,6 +1,18 @@
 # Phase 7 · SOLID and Knuthify audit
 
-**Decision:** Keep the browser extraction on the review branch pending real browser checks. The Node comparisons found no gameplay differences in the exercised matches. The audit covers the [Phase 5 baseline](https://github.com/Norazi-LCB/math-quiz/commit/e8966c0816e94ed56651bbe781abda39dcfc0128) through [the last Phase 7 code change](https://github.com/Norazi-LCB/math-quiz/commit/78fe5ea4b9501a73aabca1b008d6c7b83130681b).
+**Original Phase 7 decision.** Keep the browser extraction on the review branch pending real browser checks. The Node comparisons found no gameplay differences in the exercised matches. The audit covers the [Phase 5 baseline](https://github.com/Norazi-LCB/math-quiz/commit/e8966c0816e94ed56651bbe781abda39dcfc0128) through [the last Phase 7 code change](https://github.com/Norazi-LCB/math-quiz/commit/78fe5ea4b9501a73aabca1b008d6c7b83130681b).
+
+## Browser verification and fixes after the audit
+
+[Draft PR #3](https://github.com/Norazi-LCB/math-quiz/pull/3) runs the tests on Ubuntu 24.04 because the locked Playwright release could not install Chromium on Ubuntu 26.04. The [pre-fix Chromium run](https://github.com/Norazi-LCB/math-quiz/actions/runs/52268467141) passed all 19 existing tests. Check the latest PR run for the expanded suite.
+
+- The summary and Proceed now use the same eligibility calculation. The ready screen saves the next player with the new targets before a reload can restore the wrong turn.
+- The timer treats zero as a valid timestamp and interval ID. Only null means inactive.
+- If the Hard engine is missing or throws, the quiz uses the existing Medium fallback. The selected match mode, round plan and multiplier stay unchanged.
+- Resume rejects invalid rosters and out-of-range indices before updating the live session. Corrupt history documents are preserved. The result screen warns when it cannot record a match.
+- Legacy redirects preserve mode and level through the launcher. The iframe receives its source once, before gameplay starts.
+
+The sections below describe the original audit baseline.
 
 ## How a turn works
 
