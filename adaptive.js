@@ -34,7 +34,7 @@ function adaptiveNextLevel(level, recent) {
   if (index < 0) return 'EASY';
   const block = recent.slice(-5);
   const first = block[0];
-  if (block.length < 5 || !['FRAC', 'MONEY'].includes(first?.topic) ||
+  if (block.length < 5 || !ADAPTIVE_TOPICS.includes(first?.topic) ||
       !block.every(r => isPracticeObservation(r) && r.topic === first.topic &&
         r.playerId === first.playerId && r.difficulty === level)) return level;
   const correct = block.filter(r => r.isCorrect).length;
@@ -46,7 +46,7 @@ function adaptiveNextLevel(level, recent) {
 }
 
 function adaptiveStartLevel(rows, playerId, topic) {
-  if (!['FRAC', 'MONEY'].includes(topic)) {
+  if (!ADAPTIVE_TOPICS.includes(topic)) {
     return ['MISSING', 'DECIMAL', 'PERCENT', 'RATIO', 'ALGEBRA', 'INTEGER_ORDER'].includes(topic)
       ? 'MEDIUM' : 'EASY';
   }

@@ -22,6 +22,7 @@
   <script src="questions/numeric.js"></script>
   <script src="questions/topics.js"></script>
   <script src="questions/money.js"></script>
+  <script src="questions/time.js"></script>
   <script src="questions/algebra.js"></script>
   <script src="questions/fractions-easy.js"></script>
   <script src="questions/fractions-medium.js"></script>
@@ -119,6 +120,7 @@
         <button class="mode-btn" data-mode="ALGEBRA_MIXED">🔤 Algebra Basics · ➕➖ Integers &amp; Order of Operations</button>
         <button class="mode-btn" data-mode="FRAC">🍕 Fractions</button>
         <button class="mode-btn" data-mode="MONEY">💰 Money · Real-World Problems (RM)</button>
+        <button class="mode-btn" data-mode="TIME">🕒 Time · Clocks &amp; Calendars</button>
       </div>
       <div id="fractionLevelSelection" class="level-selection">
         <button class="level-btn active" data-level="EASY">Easy</button>
@@ -155,11 +157,11 @@
           <option value="MISSING">Missing number</option><option value="DECIMAL">Decimals</option>
           <option value="PERCENT">Percentages</option><option value="RATIO">Ratio</option>
           <option value="ALGEBRA">Algebra</option><option value="INTEGER_ORDER">Integers &amp; order</option>
-          <option value="FRAC">Fractions</option><option value="MONEY">Money (RM)</option>
+          <option value="FRAC">Fractions</option><option value="MONEY">Money (RM)</option><option value="TIME">Time, Clocks &amp; Calendars</option>
         </select>
-        <label for="practiceLevel">Difficulty (Fractions and Money only)</label>
+        <label for="practiceLevel">Difficulty (Fractions, Money and Time only)</label>
         <select id="practiceLevel"><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option><option value="ADAPTIVE">Adaptive</option></select>
-        <p>Adaptive uses recent answers to adjust Fractions or Money difficulty after five eligible answers.</p>
+        <p>Adaptive uses recent answers to adjust Fractions, Money or Time difficulty after five eligible answers.</p>
         <button type="button" id="practiceStart">Start 10 questions</button>
       </div>
       <div id="practiceQuestionArea" class="hidden">

@@ -283,3 +283,71 @@ test('adaptive Money advances after five varied correct answers and leaves compe
   await page.locator('#practiceStart').click();
   await expect(page.locator('#practiceObjective')).toContainText('MEDIUM');
 });
+
+for (const level of ['EASY','MEDIUM','HARD']) {
+  test('Time ' + level + ' routes from launcher, shows worked feedback and resumes original difficulty', async ({page}) => {
+    await page.goto('/?mode=TIME&level='+level);
+    const quiz=page.frameLocator('#mainQuizFrame');
+    await expect(quiz.locator('[data-mode="TIME"]')).toHaveClass(/active/);
+    await expect(quiz.locator('[data-level="'+level+'"]')).toHaveClass(/active/);
+    await quiz.locator('#startBtn').evaluate((button,level)=>{
+      const w=button.ownerDocument.defaultView;
+      const generate=w.generateQuestion;
+      w.generateQuestion=()=>{
+        const q=level==='EASY'?w.generateTimeQuestion('EASY','readClock'):generate();
+        button.dataset.wrong=q.options.findIndex(v=>v!==q.correct);
+        return q;
+      };
+    },level);
+    await quiz.locator('#startBtn').click();
+    await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 1/5');
+    await expect(quiz.locator('#choices button')).toHaveCount(4);
+    await expect(quiz.locator('#workingPadToggle')).toBeVisible();
+    if(level==='EASY'){
+      await expect(quiz.locator('#fractionHint .analogue-clock')).toBeVisible();
+      await expect(quiz.locator('#fractionHint .clock-number')).toHaveCount(12);
+      await expect(quiz.locator('#fractionHint [role="img"]')).toHaveAttribute('aria-label',/Hour hand/);
+    }
+    const wrong=Number(await quiz.locator('#startBtn').getAttribute('data-wrong'));
+    await quiz.locator('#choices button').nth(wrong).click();
+    await expect(quiz.locator('#feedback .solution-box')).toBeVisible();
+    const data=await page.evaluate(()=>({
+      save:JSON.parse(localStorage.getItem('currentGame')),
+      learning:JSON.parse(localStorage.getItem('mathQuizLearningV1')).attempts
+    }));
+    expect(data.save.timeLevel).toBe(level);
+    expect(data.learning[0]).toMatchObject({topic:'TIME',difficulty:level,isCorrect:false});
+    if(level==='EASY')expect(data.learning[0].hintShown).toBe(true);
+    await page.goto('/?mode=TIME&level='+(level==='EASY'?'HARD':'EASY'));
+    await expect(quiz.locator('#startBtn')).toHaveText('Resume Game');
+    await quiz.locator('#startBtn').click();
+    await quiz.locator('#proceedBtn').click();
+    await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 2/5');
+    expect(await quiz.locator('#questionText').evaluate(el=>el.ownerDocument.defaultView.generateQuestion().meta.difficulty)).toBe(level);
+  });
+}
+
+test('adaptive Time practice renders a readable clock and advances with diverse correct answers', async ({page}) => {
+  await page.goto(core);
+  await page.locator('#practiceBtn').click();
+  await page.locator('#practiceLearner').selectOption('player-1');
+  await page.locator('#practiceTopic').selectOption('TIME');
+  await page.locator('#practiceLevel').selectOption('ADAPTIVE');
+  await page.locator('#practiceStart').click();
+  await expect(page.locator('#practiceVisual .analogue-clock')).toBeVisible();
+  const geometry=await page.locator('#practiceVisual .clock-face').boundingBox();
+  expect(Math.abs(geometry.width-geometry.height)).toBeLessThan(2);
+  const seen=new Set();
+  for(let i=0;i<5;i++){
+    const q=await page.evaluate(()=>practiceController.currentQuestion());
+    expect(q.meta.difficulty).toBe('EASY');
+    seen.add(q.meta.subtype);
+    await page.locator('#practiceChoices button').nth(q.options.indexOf(q.correct)).click();
+    await page.locator('#practiceNext').click();
+  }
+  expect(seen.size).toBe(5);
+  await expect(page.locator('#practiceObjective')).toContainText('MEDIUM');
+  await page.locator('#practiceExit').click();
+  expect(await page.evaluate(()=>adaptiveStartLevel(quizAssessment.list(),'player-1','TIME'))).toBe('MEDIUM');
+  expect(await page.evaluate(()=>localStorage.getItem('currentGame'))).toBeNull();
+});

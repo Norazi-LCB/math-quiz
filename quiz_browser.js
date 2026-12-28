@@ -4,6 +4,7 @@ const questionTools = { random: () => Math.random(), shuffle };
 const numericTools = createNumericQuestionTools(questionTools);
 const topicQuestions = createTopicQuestions(questionTools, numericTools);
 const moneyQuestions = createMoneyQuestions(questionTools, numericTools);
+const timeQuestions = createTimeQuestions(questionTools, numericTools);
 const algebraQuestions = createAlgebraQuestions(questionTools, numericTools);
 const easyFractionQuestions = createEasyFractionQuestions(questionTools, fmtFrac);
 const mediumFractionQuestions = createMediumFractionQuestions(questionTools, {
@@ -19,10 +20,12 @@ const questionRegistry = createQuestionRegistry(questionTools, {
   RATIO: () => generateRatioQuestion(),
   ALGEBRA: () => generateAlgebraQuestion(),
   INTEGER_ORDER: () => generateIntegerOrderQuestion(),
-  MONEY: turn => generateMoneyQuestion(moneyLevel, turn && questionRegistry.matchTopic(moneyQuestions.subtypes(moneyLevel), turn))
+  MONEY: turn => generateMoneyQuestion(moneyLevel, turn && questionRegistry.matchTopic(moneyQuestions.subtypes(moneyLevel), turn)),
+  TIME: turn => generateTimeQuestion(timeLevel, turn && questionRegistry.matchTopic(timeQuestions.subtypes(timeLevel), turn))
 });
 
 function generateMoneyQuestion(level = moneyLevel, subtype) { return moneyQuestions.generate(level, subtype); }
+function generateTimeQuestion(level = timeLevel, subtype) { return timeQuestions.generate(level, subtype); }
 
 function nextMixedTopic() { return questionRegistry.nextMixedTopic(); }
 function nextAlgebraTopic() { return questionRegistry.nextAlgebraTopic(); }
@@ -97,6 +100,19 @@ let matchId = null; // simple random id per session
 let currentMode = "MULT"; // "MULT", "ADD", "SUB", "DIV", "TOPIC_MIXED", "FRAC"
 let fractionLevel = "EASY";
 let moneyLevel = "EASY";
+let timeLevel = "EASY";
+
+// New three-level topics have independent preferences. The legacy fraction
+// path stays separate because its setup/resume behavior predates these modes.
+const topicLevelSettings = new Map([
+  ['MONEY', {get:()=>moneyLevel,set:level=>{moneyLevel=level},read:quizStorage.readMoneyLevel,save:quizStorage.saveMoneyLevel}],
+  ['TIME', {get:()=>timeLevel,set:level=>{timeLevel=level},read:quizStorage.readTimeLevel,save:quizStorage.saveTimeLevel}]
+]);
+function selectTopicLevel(setting, override='') {
+  const fallback=PRACTICE_LEVELS.includes(override)?override:setting.get();
+  setting.set(tryStorage(()=>setting.read(override,setting.get()),fallback));
+  quizView.markSelection('level',setting.get());
+}
 
 const quizView = createQuizView(
   {
@@ -108,7 +124,7 @@ const quizView = createQuizView(
     requestFrame: callback => requestAnimationFrame(callback),
     scoreboardRound: QuizSession.scoreboardRound,
     escapeHtml: QuizCommon.escapeHtml,
-    fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd
+    fracToHTML, renderFractionPie, renderComparePies, renderAnalogueClock: QuizCommon.renderAnalogueClock, parseFracVal, gcd
   }
 );
 
@@ -338,7 +354,7 @@ function showQuestion() {
   const token = questionToken;
   const questionNumber = current.questionsDone + 1;
   const match = matchId;
-  quizView.renderQuestion(q, currentMode === 'FRAC', isHardFracMode() || currentMode === 'MONEY', chosen => {
+  quizView.renderQuestion(q, currentMode === 'FRAC', isHardFracMode() || topicLevelSettings.has(currentMode), chosen => {
     if (questionToken !== token || current !== players[currentPlayerIndex] ||
         match !== matchId || current.questionsDone + 1 !== questionNumber) return;
     questionToken = null;
@@ -350,7 +366,8 @@ function showQuestion() {
 }
 
 function getScoreMultiplier(question) {
-  const level = currentMode === 'MONEY' ? question?.meta?.difficulty ?? moneyLevel : question?.meta?.level ?? fractionLevel;
+  const setting=topicLevelSettings.get(currentMode);
+  const level = setting ? question?.meta?.difficulty ?? setting.get() : question?.meta?.level ?? fractionLevel;
   return QuizSession.scoreMultiplier(currentMode, level, FRACTION_LEVEL_CONFIG);
 }
 
@@ -412,7 +429,7 @@ function recordLearning(player, q, chosen, seconds, match, questionNumber) {
     matchId: match, playerId, name: player.name, mode: currentMode, questionNumber,
     meta: q.meta, prompt: q.questionText ?? `${q.a} ${q.operator} ${q.b}`,
     chosen, correct: q.correct, isCorrect: chosen === q.correct,
-    seconds, hintShown: currentMode === 'FRAC' && Boolean(q.visual)
+    seconds, hintShown: (currentMode === 'FRAC' || currentMode === 'TIME') && Boolean(q.visual)
   }));
 }
 
@@ -431,7 +448,7 @@ function endGame() {
 }
 
 function saveGameState() {
-  quizStorage.saveGame({ currentMode, fractionLevel, moneyLevel, currentPlayerIndex, qPerPlayer, matchId, players });
+  quizStorage.saveGame({ currentMode, fractionLevel, moneyLevel, timeLevel, currentPlayerIndex, qPerPlayer, matchId, players });
 }
 
 function loadGameState() {
@@ -440,6 +457,7 @@ function loadGameState() {
     currentMode = saved.currentMode;
     fractionLevel = saved.fractionLevel;
     if (saved.currentMode === 'MONEY') moneyLevel = saved.moneyLevel;
+    if (saved.currentMode === 'TIME') timeLevel = saved.timeLevel;
     currentPlayerIndex = saved.currentPlayerIndex;
     const roundRobinConfig = getRoundRobinConfig();
     qPerPlayer = QuizSession.blockSize(roundRobinConfig, saved.qPerPlayer);
@@ -457,7 +475,7 @@ function saveSessionToHistory(rankedPlayers) {
   // Keep the assigned ID even if the subsequent storage write fails.
   matchId = identity.id;
   quizHistory.append(identity, rankedPlayers, {
-    config: GAME_CONFIG, roundConfig: getRoundRobinConfig(), qPerPlayer, currentMode, fractionLevel, moneyLevel
+    config: GAME_CONFIG, roundConfig: getRoundRobinConfig(), qPerPlayer, currentMode, fractionLevel, moneyLevel, timeLevel
   });
 }
 
@@ -625,14 +643,13 @@ function bindSetupChoices() {
       tryStorage(() => quizStorage.saveMode(currentMode));
 
       // Handle level sub-selector
-      quizView.showLevels(currentMode === "FRAC" || currentMode === "MONEY");
+      quizView.showLevels(currentMode === "FRAC" || topicLevelSettings.has(currentMode));
       if (currentMode === "FRAC") {
         // Auto-select Easy if none selected
         if (!fractionLevel) fractionLevel = "EASY";
         quizView.markSelection('level', fractionLevel);
-      } else if (currentMode === 'MONEY') {
-        moneyLevel = tryStorage(() => quizStorage.readMoneyLevel('', moneyLevel), moneyLevel);
-        quizView.markSelection('level', moneyLevel);
+      } else if (topicLevelSettings.has(currentMode)) {
+        selectTopicLevel(topicLevelSettings.get(currentMode));
       }
     });
   });
@@ -642,9 +659,10 @@ function bindSetupChoices() {
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
       quizView.selectButton('level', btn);
-      if (currentMode === 'MONEY') {
-        moneyLevel = btn.dataset.level;
-        tryStorage(() => quizStorage.saveMoneyLevel(moneyLevel));
+      if (topicLevelSettings.has(currentMode)) {
+        const setting=topicLevelSettings.get(currentMode);
+        setting.set(btn.dataset.level);
+        tryStorage(() => setting.save(setting.get()));
       } else {
         fractionLevel = btn.dataset.level;
         tryStorage(() => quizStorage.saveLevel(fractionLevel));
@@ -658,11 +676,9 @@ function bindSetupChoices() {
     fractionLevel = tryStorage(() => quizStorage.readLevel(setupChoice.levelOverride, fractionLevel),
       setupChoice.levelOverride || fractionLevel);
     quizView.markSelection('level', fractionLevel);
-  } else if (currentMode === 'MONEY') {
+  } else if (topicLevelSettings.has(currentMode)) {
     quizView.showLevels(true);
-    const fallback = ['EASY','MEDIUM','HARD'].includes(setupChoice.levelOverride) ? setupChoice.levelOverride : moneyLevel;
-    moneyLevel = tryStorage(() => quizStorage.readMoneyLevel(setupChoice.levelOverride, moneyLevel), fallback);
-    quizView.markSelection('level', moneyLevel);
+    selectTopicLevel(topicLevelSettings.get(currentMode),setupChoice.levelOverride);
   }
 }
 
@@ -728,9 +744,10 @@ function bindResultControls() {
     if (isHardFracMode()) {
       tryStorage(() => quizStorage.saveMode('FRAC'));
       tryStorage(() => quizStorage.saveLevel('HARD'));
-    } else if (currentMode === 'MONEY') {
-      tryStorage(() => quizStorage.saveMode('MONEY'));
-      tryStorage(() => quizStorage.saveMoneyLevel(moneyLevel));
+    } else if (topicLevelSettings.has(currentMode)) {
+      const setting=topicLevelSettings.get(currentMode);
+      tryStorage(() => quizStorage.saveMode(currentMode));
+      tryStorage(() => setting.save(setting.get()));
     }
   }, true);
   bindWorkingPad();
@@ -769,6 +786,7 @@ const practiceController = createPracticeController({
   record: row => tryLearning(() => quizAssessment.record(row),false),
   skillPool: (topic,level) => {
     if (topic==='MONEY') return moneyQuestions.subtypes(level);
+    if (topic==='TIME') return timeQuestions.subtypes(level);
     if (level==='HARD') return window.AdvancedFractionEngine?.SUBTYPES || [];
     return Object.keys(fractionPracticeRoutes[level]);
   },
@@ -781,9 +799,10 @@ const practiceController = createPracticeController({
       const routes=fractionPracticeRoutes[target.difficulty];
       return routes&&Object.hasOwn(routes,target.subtype)?routes[target.subtype]():generateFractionQuestion(target.difficulty);
     }
-    if (target.topic==='MONEY') {
-      const subtype=moneyQuestions.subtypes(target.difficulty).includes(target.subtype)?target.subtype:undefined;
-      return generateMoneyQuestion(target.difficulty,subtype);
+    const module=target.topic==='MONEY'?moneyQuestions:target.topic==='TIME'?timeQuestions:null;
+    if (module) {
+      const subtype=module.subtypes(target.difficulty).includes(target.subtype)?target.subtype:undefined;
+      return module.generate(target.difficulty,subtype);
     }
     return questionRegistry.generate(target.topic);
   },
@@ -791,6 +810,7 @@ const practiceController = createPracticeController({
   renderVisual: q => {
     const v=q.visual;
     if (!v) return '';
+    if (v.kind==='clock') return QuizCommon.renderAnalogueClock(v);
     if (v.kind==='pie'||v.kind==='bar')
       return renderFractionPie(v.numerator,v.denominator,!['identify','simplify','equivalent'].includes(q.meta.subtype));
     if (v.kind==='compareBars'||v.kind==='comparePies')

@@ -3,7 +3,7 @@
 From the competition setup, choose **Individual practice**, select an existing
 learner, and choose a topic or **Revise recent errors**. A session has ten
 questions, no competition scoring, no live countdown, and a working pad.
-Fractions and Money offer all three levels. Other topics keep their established
+Fractions, Money and [Time](TIME_MODULE.md) offer all three levels. Other topics keep their established
 question metadata levels. Results show the number correct; the learner can
 return to the competition setup without changing an unfinished match, saved
 competition mode or difficulty, player scores, or competitive history.

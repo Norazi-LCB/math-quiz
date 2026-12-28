@@ -4,7 +4,7 @@ function createQuizView(
     choicesDiv, feedbackEl, proceedBtn, winnerBannerEl, resultsTable,
     workingPadToggleEl, workingPadPanelEl, workingPadInputEl
   },
-  { requestFrame, scoreboardRound, escapeHtml, fracToHTML, renderFractionPie, renderComparePies, parseFracVal, gcd }
+  { requestFrame, scoreboardRound, escapeHtml, fracToHTML, renderFractionPie, renderComparePies, renderAnalogueClock, parseFracVal, gcd }
 ) {
   function renderOrder(roster) {
     document.getElementById('orderDisplay').textContent = "Order: " + roster.map(p => p.name).join(" → ");
@@ -238,7 +238,10 @@ function createQuizView(
   function renderHint(q, isFraction) {
     const fractionHintEl = document.getElementById('fractionHint');
 
-    if (isFraction && q.visual) {
+    if (q.visual?.kind === 'clock') {
+      fractionHintEl.classList.remove('hidden');
+      fractionHintEl.innerHTML = renderAnalogueClock(q.visual);
+    } else if (isFraction && q.visual) {
       fractionHintEl.classList.remove('hidden');
       if (q.visual.kind === 'bar' || q.visual.kind === 'pie') {
         // Hide label if Identify, Simplify, or Equivalent (redundant)
@@ -264,6 +267,8 @@ function createQuizView(
       if (workingPadInputEl) {
         workingPadInputEl.placeholder = q.meta?.topic === 'MONEY'
           ? 'Example:\n3 × RM4.50 = RM13.50\nRM20.00 − RM13.50 = RM6.50'
+          : q.meta?.topic === 'TIME'
+          ? 'Example:\n1 hour = 60 minutes\n09:40 + 35 min = 10:15'
           : 'Example:\n  10/11 × 3/10\n  = 10/11 × 10/3\n  = 100/33\n  = 3 1/33';
       }
     }

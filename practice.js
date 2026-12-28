@@ -1,7 +1,8 @@
 // Revision looks at the latest five observations per skill, in journal order.
 // A recent error is a reason to revisit a skill, not a mastery diagnosis.
-const PRACTICE_TOPICS = ['MULT','ADD','SUB','DIV','MISSING','DECIMAL','PERCENT','RATIO','ALGEBRA','INTEGER_ORDER','FRAC','MONEY'];
+const PRACTICE_TOPICS = ['MULT','ADD','SUB','DIV','MISSING','DECIMAL','PERCENT','RATIO','ALGEBRA','INTEGER_ORDER','FRAC','MONEY','TIME'];
 const PRACTICE_LEVELS = ['EASY','MEDIUM','HARD'];
+const ADAPTIVE_TOPICS = ['FRAC','MONEY','TIME'];
 
 function planPracticeRevision(rows, playerId) {
   const skills = new Map();
@@ -68,13 +69,13 @@ function createPracticeController({document,roster,readAttempts,record,generate,
     const topic=get('practiceTopic').value;
     const level=get('practiceLevel').value;
     if (!learner || (topic!=='REVISION'&&!PRACTICE_TOPICS.includes(topic))) return;
-    const adaptive=level==='ADAPTIVE' && ['FRAC','MONEY'].includes(topic);
+    const adaptive=level==='ADAPTIVE' && ADAPTIVE_TOPICS.includes(topic);
     const rows=topic==='REVISION'||adaptive?readAttempts():[];
     let targets=topic==='REVISION'&&rows?planPracticeRevision(rows,learner.id):[];
     const noRevision=topic==='REVISION'&&!targets.length;
     if (!targets.length) {
       const fallback=noRevision?'MULT':topic;
-      const difficulty=['FRAC','MONEY'].includes(fallback)
+      const difficulty=ADAPTIVE_TOPICS.includes(fallback)
         ? (adaptive?adaptiveStartLevel(rows||[],learner.id,topic):PRACTICE_LEVELS.includes(level)?level:'EASY')
         : ['MULT','ADD','SUB','DIV'].includes(fallback)?'EASY':'MEDIUM';
       targets=[{topic:fallback,difficulty}];

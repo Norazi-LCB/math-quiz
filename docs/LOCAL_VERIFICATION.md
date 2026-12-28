@@ -36,6 +36,7 @@ the exercised behavior, not full manual acceptance on every device.
 | 10: Money | Every level, RM/sen, exact change, split bills, discounts, affordable quantities, fair skill coverage, independent saved difficulty and longer prompt wrapping. |
 | 11: Individual practice | Learner selection, manual topic/level, recent-error revision, correct/wrong feedback, ten-question results, abort/reload, practice evidence and unchanged competition. |
 | 12: Adaptive practice and mastery | Learner-specific starting levels, five-answer promotion/hold/demotion, fallback actual difficulty, fixed-level practice, recent mastery status and unchanged multiplayer. |
+| 13: Time, Clocks & Calendars | Analogue clock positions, hour/minute and weekday conversion, 12/24h, timetable, month and leap-year boundaries, 3 difficulty levels, fair turns, save/resume, adaptive/targeted practice and mastery. |
 
 ## 1. Setup (Windows PowerShell)
 
@@ -70,9 +71,10 @@ npm run test:core
 npm run test:fractions
 ```
 
-At Phase 12: 156 Node tests, 7,500 seeded money questions + 45 boundary cases
-(within the Node tests), and 7,000 advanced fraction questions. Later phases add
-tests; use the actual totals and require zero failures.
+At Phase 13: 170 Node tests, 7,500 seeded money questions + 45 boundary cases,
+7,500 seeded time questions + 45 boundary cases (both within the Node suite,
+plus targeted calendar/clock cases), and 7,000 advanced fraction questions.
+Later phases add tests; use the actual totals and require zero failures.
 
 ## 3. Browser tests
 
@@ -118,7 +120,7 @@ npx playwright show-report
 
 View or retain the desktop report before running mobile if you need both reports;
 the next run can overwrite it. Phase 10 CI previously passed 32 Chromium tests. Phase 11 adds one browser
-regression; Phase 12 adds another (34 total), pending local verification.
+regression; Phase 12 adds another and Phase 13 adds four (38 total), pending local verification.
 
 ## 4. Manual device verification
 
@@ -160,6 +162,11 @@ origins and profiles.
 - [ ] Adaptive is opt-in; fixed levels, targeted revision, other topics, and competition preferences/scoring are unchanged.
 - [ ] Reload and choose the same learner and topic: recent evidence determines starting level. Has no effect on another learner.
 - [ ] Admin mastery: insufficient evidence, demonstrated (four of five correct including last two), developing after recent errors, no false credit for a missing Hard engine, hints remain visible evidence.
+- [ ] Time Easy: read clock hands (hour hand between marks when needed; 12 at the top), hour/minute, weekday and weeks/day conversions.
+- [ ] Time Medium: 12/24-hour conversion (including noon/midnight), elapsed and finishing time, month boundary and bus timetable.
+- [ ] Time Hard: overnight and multi-day intervals, leap-year February including century years, date/year boundaries and backward weekday offsets.
+- [ ] Time competition: 5 different skills per turn, 15 questions per player, independent preference and correct resume, visible clock and worked solutions.
+- [ ] Time individual practice: fixed levels, Adaptive, targeted revision and recent mastery; clock visual is marked as shown evidence.
 - [ ] Responsive screen: no clipped prompts, overflowing choices, unusable pad or hidden buttons; test portrait/landscape.
 - [ ] Repeat on real Chromium, Firefox, Safari, Android Chrome and iOS Safari.
 

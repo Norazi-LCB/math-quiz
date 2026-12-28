@@ -255,6 +255,28 @@
     );
   };
 
+  // A hand starts at twelve and rotates clockwise. The hour hand advances
+  // half a degree per minute, while the minute hand advances six degrees.
+  QuizCommon.renderAnalogueClock = function({hour, minute}) {
+    if (!Number.isInteger(hour) || hour < 1 || hour > 12 ||
+        !Number.isInteger(minute) || minute < 0 || minute > 59) return '';
+    const hourAngle=(hour % 12)*30+minute/2;
+    const minuteAngle=minute*6;
+    const hourText=minute===0?'points to '+hour:'between '+hour+' and '+(hour%12+1);
+    const marker=Math.floor(minute/5);
+    const minuteText=minute%5===0?'points to '+(marker||12):'just past '+(marker||12);
+    const numbers=Array.from({length:12},(_,i)=>{
+      const n=i+1, radians=n*Math.PI/6;
+      return '<span class="clock-number" style="left:'+(50+39*Math.sin(radians)).toFixed(3)+'%;top:'+
+        (50-39*Math.cos(radians)).toFixed(3)+'%">'+n+'</span>';
+    }).join('');
+    return '<div class="analogue-clock" role="img" aria-label="Analogue clock. Hour hand '+hourText+
+      '; minute hand '+minuteText+'."><div aria-hidden="true" class="clock-face">'+numbers+
+      '<span class="clock-hand clock-hour" style="transform:rotate('+hourAngle+'deg)"></span>'+
+      '<span class="clock-hand clock-minute" style="transform:rotate('+minuteAngle+'deg)"></span>'+
+      '<span class="clock-pin"></span></div></div>';
+  };
+
   // Utility: shuffle
   QuizCommon.shuffle = function(array, random = Math.random){
     // Each draw fixes one position and leaves the prefix available for later draws.
