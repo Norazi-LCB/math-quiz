@@ -2,7 +2,7 @@
 
 ## Intent
 
-Prepare a behavior-preserving refactor of the browser quiz so its responsibilities are easier to understand, test, and change. Apply SOLID as practical separation and dependency boundaries for this small browser app. Working meaning of “Knuthify”: use literate-programming habits where they help—state the mathematical idea, invariant, or non-obvious design reason beside the implementation. Keep explanations compact and useful; do not turn routine code into prose.
+Prepare a behavior-preserving refactor of the browser quiz so its responsibilities are easier to understand, test, and change. Apply SOLID as practical separation and dependency boundaries for this small browser app. Choose how to “Knuthify” each piece of code using the guidance below.
 
 This branch contains preparation only. Do not send code to Astra as an instruction to rewrite everything in one pass. Use the staged brief below when that work starts.
 
@@ -32,7 +32,14 @@ Prefer plain functions and small modules where they fit. Preserve the current no
 
 ## Knuth-style explanation standard
 
-For code that is mathematically or behaviorally subtle, document:
+**Choose based on the code.** Use literate programming where a reader could easily miss why a rule works. Let clear names and tests carry routine code. Treat efficiency as a separate question. If profiling a representative quiz reveals a bottleneck, report the workload, measurements, and proposed improvement for separate review. Keep optimization out of this refactor.
+
+Two examples show what a useful explanation should capture.
+
+- In `advanced_fraction_engine.js`, `simplifyFraction` gives equivalent fractions a single representation. Both `2/-4` and `-1/2` reduce to `[-1, 2]`. A zero numerator gives `[0, 1]` only after denominator validation, so `0/0` still throws.
+- In `multiplication_quiz_core.html`, the current correct answer counts toward its own streak bonus. The second consecutive correct answer earns 20 bonus points before the multiplier. Moving the increment below the bonus check would delay that reward by one correct answer.
+
+For subtle code, explain the relevant parts of the following list.
 
 1. the representation and assumptions;
 2. the invariant or derivation that makes the calculation correct;
@@ -64,7 +71,7 @@ Use short comments close to the relevant code. Keep prose and longer rationale i
 
 ## Astra handoff prompt
 
-> Refactor `Norazi-LCB/math-quiz` following `docs/SOLID_KNUTHIFY_PREP.md`. Start with a review and a proposed module map. Then work in small, reviewable phases, preserving existing browser behavior, persisted game-state compatibility, routes, DOM selectors, and test-visible globals. Apply SOLID through small modules and narrow dependencies. Interpret “Knuthify” as compact literate-programming explanations for subtle math and state invariants. Do not change quiz rules, question content, UI design, dependencies, or build workflow as part of this refactor. Keep `old_core.html` untouched unless its active use is demonstrated. Before each phase, list the files and behavior at risk; after each phase, summarize the diff and any compatibility facade that remains. Use existing tests as regression checks when verification is authorized; do not mask failures by weakening or removing assertions.
+> Refactor `Norazi-LCB/math-quiz` following `docs/SOLID_KNUTHIFY_PREP.md`. Start with a review and a proposed module map. Then work in small, reviewable phases, preserving existing browser behavior, persisted game-state compatibility, routes, DOM selectors, and test-visible globals. Apply SOLID through small modules and narrow dependencies. Choose where to “Knuthify” based on the code. Explain subtle math and state invariants beside the implementation, leave routine code concise, and report measured performance issues separately without optimizing during extraction. Do not change quiz rules, question content, UI design, dependencies, or build workflow as part of this refactor. Keep `old_core.html` untouched unless its active use is demonstrated. Before each phase, list the files and behavior at risk; after each phase, summarize the diff and any compatibility facade that remains. Use existing tests as regression checks when verification is authorized; do not mask failures by weakening or removing assertions.
 
 ## Out of scope for the prep branch
 
@@ -72,7 +79,3 @@ Use short comments close to the relevant code. Keep prose and longer rationale i
 - Changing question difficulty, scoring, timing, copy, layout, or stored-data formats.
 - Introducing a bundler, framework, or new runtime dependency.
 - Running Astra or changing the default branch.
-
-## Clarification
-
-The meaning of “Knuthify” is currently taken to mean literate-programming-style explanations. If the intended meaning is algorithm optimization associated with Knuth, update this brief before the Astra pass.
