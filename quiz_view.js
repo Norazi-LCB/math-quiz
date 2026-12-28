@@ -175,6 +175,13 @@ function createQuizView(
     resultsDiv.classList.remove('hidden');
   }
 
+  function showHistoryWarning() {
+    const warning = document.createElement('p');
+    warning.setAttribute('role', 'alert');
+    warning.textContent = 'This result could not be saved to match history. Your previous history was left unchanged.';
+    resultsDiv.appendChild(warning);
+  }
+
   function renderResults(ranked) {
     const champion = ranked[0];
     winnerBannerEl.innerHTML =
@@ -373,6 +380,6 @@ function createQuizView(
     showQuestionScreen, renderQuestion, setInputDisabled, disableAnswers, showCorrect, showIncorrect,
     renderOrder, showStart, showResume, showGame, markSelection, selectButton, showLevels, showTime,
     clearWorkingPad, setWorkingPadOpen, updateWorkingPadVisibility,
-    showPlayerReady, renderScoreboard, showSummary, hideSummary, showResults, renderResults
+    showPlayerReady, renderScoreboard, showSummary, hideSummary, showResults, showHistoryWarning, renderResults
   };
 }

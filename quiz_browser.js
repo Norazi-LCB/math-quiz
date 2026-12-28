@@ -360,7 +360,12 @@ function endGame() {
   clearGameState();
   const ranked = QuizSession.rankPlayers(players);
   quizView.renderResults(ranked);
-  saveSessionToHistory(ranked);
+  try {
+    saveSessionToHistory(ranked);
+  } catch (error) {
+    console.error('Failed to record match', error);
+    quizView.showHistoryWarning();
+  }
 }
 
 function saveGameState() {

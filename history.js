@@ -5,18 +5,22 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
     return { id, date };
   }
 
-  // The leaderboard and append path recover from read and parse failures.
-  // Admin historically reports malformed history to its caller instead.
+  // A failed read must not be mistaken for a new, empty history on write.
+  function storedRows() {
+    const raw = readHistory();
+    if (raw === null) return [];
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows)) throw new TypeError('Invalid match history');
+    return rows;
+  }
+
   function readMatches() {
     try {
-      return JSON.parse(readHistory()) || [];
+      return storedRows().filter(row => Array.isArray(row?.players) &&
+        row.players.length > 0 && row.players.every(p => typeof p?.name === 'string'));
     } catch {
       return [];
     }
-  }
-
-  function readAdminMatches() {
-    return JSON.parse(readHistory() || '[]');
   }
 
   function append({ id, date }, rankedPlayers, settings) {
@@ -49,13 +53,13 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
       }
     };
 
-    const history = readMatches();
+    const history = storedRows();
     history.push(match);
     writeHistory(history);
   }
 
   function leaderboard(history) {
-    const totals = {};
+    const totals = Object.create(null);
     history.forEach(session => {
       session.players.forEach(p => {
         if (!totals[p.name]) {
@@ -78,7 +82,7 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
   }
 
   function playerStats(history) {
-    const stats = {};
+    const stats = Object.create(null);
 
     history.forEach(match => {
       match.players.forEach((p, index) => {
@@ -112,7 +116,7 @@ function createQuizHistory({ readHistory, writeHistory }, { matchSize, rankTotal
   }
 
   return {
-    identifyMatch, readMatches, readAdminMatches, append,
+    identifyMatch, readMatches, readAdminMatches: readMatches, append,
     leaderboard, newestFirst, playerStats, playerMetrics
   };
 }

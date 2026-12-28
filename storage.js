@@ -42,15 +42,20 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
       const raw = getStorage().getItem(STATE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      // Old records may predate mode selection. Applying the roster can also
-      // fail, so keep it inside the same recovery boundary as the read.
+      // Validate before applying any part of the snapshot to the live game.
+      if (!Array.isArray(saved?.players) || !saved.players.length ||
+          !saved.players.every(p => typeof p?.name === 'string') ||
+          !Number.isInteger(saved.currentPlayerIndex) || saved.currentPlayerIndex < 0 ||
+          saved.currentPlayerIndex >= saved.players.length) {
+        throw new TypeError('Invalid saved roster or current player');
+      }
       applyGame({
         currentMode: saved.currentMode || 'MULT',
         fractionLevel: saved.fractionLevel || 'EASY',
         currentPlayerIndex: saved.currentPlayerIndex,
         qPerPlayer: saved.qPerPlayer,
         matchId: saved.matchId,
-        players: saved.players || []
+        players: saved.players
       });
       return true;
     } catch (error) {

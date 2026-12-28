@@ -433,7 +433,7 @@ test('legacy missing fields default to MULT and EASY, preserving explicit zero t
   });
 });
 
-test('missing, unreadable and malformed saves keep their distinct recovery side effects', () => {
+test('malformed and unreadable saves never partially replace the active session', () => {
   const { page, errors, storage, run } = quiz('MULT');
   assert.equal(page.loadGameState(), false);
   assert.equal(errors.length, 0);
@@ -445,8 +445,8 @@ test('missing, unreadable and malformed saves keep their distinct recovery side 
   storage.set('currentGame', JSON.stringify({ ...legacyGame(), players: {} }));
   assert.equal(page.loadGameState(), false);
   assert.equal(errors[1][1].name, 'TypeError');
-  // A bad roster fails after the header was applied and before replacing the live players.
-  assert.equal(run("currentMode + '/' + fractionLevel + '/' + qPerPlayer + '/' + currentPlayerIndex + '/' + matchId"), 'FRAC/HARD/3/3/legacy');
+  // Failed recovery must not change the active mode, targets or player.
+  assert.equal(run("currentMode + '/' + fractionLevel + '/' + qPerPlayer + '/' + currentPlayerIndex + '/' + matchId"), 'MULT/EASY/7/0/null');
   assert.equal(run('players.length'), 0);
   page.localStorage.getItem = () => { throw new Error('blocked'); };
   assert.equal(page.loadGameState(), false);
@@ -487,19 +487,30 @@ test('match history appends past historyLimit, reuses IDs and projects ranked pl
   });
 });
 
-test('leaderboard and append tolerate invalid JSON while admin propagates it', () => {
-  const { page, get, history, storage } = quiz('MULT');
-  storage.set(historyKey, '{');
+test('bad history never crashes either view or overwrites the original records', () => {
+  const { page, get, storage } = quiz('MULT');
+  for (const raw of ['{', '{}', 'null']) {
+    storage.set(historyKey, raw);
+    page.loadLeaderboard();
+    page.renderAdminDashboard();
+    assert.match(get('historyList').innerHTML, /No data yet/);
+    assert.match(get('#matchHistoryTable tbody').innerHTML, /No matches recorded/);
+    assert.throws(() => page.saveSessionToHistory([player('A')]));
+    assert.equal(storage.get(historyKey), raw);
+  }
+});
+
+test('history views ignore broken rows without dropping valid matches on the next append', () => {
+  const { page, get, storage, history } = quiz('MULT');
+  const rows = [null, {}, { players: [] }, { players: [player('Alex')] }];
+  storage.set(historyKey, JSON.stringify(rows));
+  page.renderAdminDashboard();
   page.loadLeaderboard();
-  assert.match(get('historyList').innerHTML, /No data yet/);
-  assert.equal(storage.get(historyKey), '{');
-  assert.throws(() => page.renderAdminDashboard(), { name: 'SyntaxError' });
-  page.saveSessionToHistory([player('A')]);
-  assert.equal(history().length, 1);
-  storage.set(historyKey, '{}');
-  assert.throws(() => page.loadLeaderboard(), { name: 'TypeError' });
-  assert.throws(() => page.saveSessionToHistory([]), { name: 'TypeError' });
-  assert.equal(storage.get(historyKey), '{}');
+  assert.equal(get('#matchHistoryTable tbody').children.length, 1);
+  assert.match(get('historyList').children[0].innerHTML, /Alex/);
+  page.saveSessionToHistory([player('B')]);
+  assert.deepEqual(history().slice(0, 4), rows);
+  assert.equal(history().length, 5);
 });
 
 test('admin uses stored winner order, newest match first and weighted accuracy', () => {
@@ -884,4 +895,22 @@ test('reload on an ordinary handoff resumes the next player without replaying a 
   const resumed = quiz('MULT', 'EASY', savedGame());
   resumed.get('startBtn').click();
   assert.equal(resumed.get('gameTitle').textContent, "B's Turn (Round 1/3)");
+});
+
+test('an empty roster or out-of-range player never offers a broken Resume button', () => {
+  for (const saved of [{}, { ...legacyGame(), players: [] }, { ...legacyGame(), currentPlayerIndex: 4 }]) {
+    const { get, storage } = quiz('MULT', 'EASY', saved);
+    assert.equal(get('startBtn').textContent, 'GO');
+    assert.equal(storage.get('currentGame'), JSON.stringify(saved));
+  }
+});
+
+test('unreadable history leaves results visible and reports the unsaved match', () => {
+  const { page, get, storage } = quiz('MULT');
+  get('startBtn').click();
+  storage.set(historyKey, '{');
+  page.endGame();
+  assert.equal(get('results').classList.contains('hidden'), false);
+  assert.match(get('results').children.at(-1).textContent, /could not be saved/);
+  assert.equal(storage.get(historyKey), '{');
 });
