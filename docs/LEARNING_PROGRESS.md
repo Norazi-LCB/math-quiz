@@ -74,6 +74,6 @@ retained slots; expired records are unavailable for analysis.
 - `npm run test:fractions`: existing 7,000-question validator.
 - `npm run test:e2e`: includes a real browser learning-record reload and clearing check.
 
-Phase 10 can introduce Money & Real-World Word Problems using the same contract.
+[Phase 10 Money & Real-World Word Problems](MONEY_MODULE.md) uses the same contract.
 Practice, targeted revision, adaptive difficulty and richer mastery analytics
 are later phases.

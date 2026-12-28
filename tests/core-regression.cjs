@@ -1388,3 +1388,116 @@ test('invalid stored rows are preserved and cannot create fabricated accuracy', 
   get('choices').children[1].onclick();
   assert.equal(storage.get(progressKey),raw);
 });
+
+const moneyPreferenceKey = 'selectedMoneyLevel';
+
+test('Money difficulty preferences are independent of fractions and URL selection persists on GO', () => {
+  const {page,run,get,storage}=quiz('MONEY','HARD',undefined,{
+    selectedMode:'FRAC', selectedFractionLevel:'MEDIUM', [moneyPreferenceKey]:'EASY'
+  });
+  assert.ok(get('mode:MONEY').classList.contains('active'));
+  assert.ok(get('level:HARD').classList.contains('active'));
+  assert.equal(storage.get(moneyPreferenceKey),'EASY');
+  get('startBtn').click();
+  assert.equal(storage.get(moneyPreferenceKey),'HARD');
+  assert.equal(storage.get('selectedMode'),'MONEY');
+  assert.equal(storage.get('selectedFractionLevel'),'MEDIUM');
+  assert.equal(run('moneyLevel'),'HARD');
+  const second=quiz('FRAC','MEDIUM',undefined,Object.fromEntries(storage));
+  second.get('mode:MONEY').click();
+  assert.ok(second.get('level:HARD').classList.contains('active'));
+  second.get('level:EASY').click();
+  assert.equal(second.storage.get(moneyPreferenceKey),'EASY');
+  second.get('mode:FRAC').click();
+  assert.ok(second.get('level:MEDIUM').classList.contains('active'));
+});
+
+test('invalid Money levels recover to a valid selection', () => {
+  const {page,get,run}=quiz('MONEY','INVALID',undefined,{[moneyPreferenceKey]:'BROKEN'});
+  assert.equal(run('moneyLevel'),'EASY');
+  assert.ok(get('level:EASY').classList.contains('active'));
+  assert.equal(page.generateQuestion().meta.difficulty,'EASY');
+});
+
+test('Money incorrect answer displays worked steps and retains strict currency comparison', () => {
+  const {page,get,storage,savedGame}=quiz('MONEY','MEDIUM');
+  const generate=page.generateQuestion;
+  let q;
+  page.generateQuestion=()=> (q=generate());
+  get('startBtn').click();
+  get('choices').children[q.options.findIndex(option=>option!==q.correct)].onclick();
+  assert.equal(savedGame().players[0].score,0);
+  assert.match(get('feedback').innerHTML,/solution-box/);
+  assert.equal(progressRows(storage)[0].topic,'MONEY');
+  assert.equal(progressRows(storage)[0].isCorrect,false);
+  assert.equal(get('feedback').children[0].textContent,'Next →');
+});
+
+for (const [level,multiplier] of [['EASY',1],['MEDIUM',1.15],['HARD',1.3]]) {
+  test('Money ' + level + ' completes fair rounds, saves difficulty and records learning evidence', () => {
+    const {page,get,run,storage,savedGame,history,advance}=quiz('MONEY',level);
+    const generate=page.generateQuestion;
+    let q;
+    page.generateQuestion=()=> (q=generate());
+    get('startBtn').click();
+    const skills=[[],[],[],[]];
+    const block=run('qPerPlayer');
+    const roundConfig=run('getRoundRobinConfig()');
+    assert.equal(block,5);
+    assert.equal(roundConfig.rounds,3);
+    assert.equal(roundConfig.totalQuestionsPerPlayer,15);
+    assert.ok(!get('.working-pad').classList.contains('hidden'));
+    for(let r=0;r<3;r++) {
+      for(let i=0;i<4;i++) {
+        if(r||i) get('proceedBtn').click();
+        assert.equal(run('currentPlayerIndex'),i);
+        const turn=[];
+        for(let n=0;n<block;n++) {
+          assert.equal(q.meta.topic,'MONEY');
+          assert.equal(q.meta.difficulty,level);
+          assert.equal(q.options.length,4);
+          assert.match(q.questionText,/RM|sen/);
+          turn.push(q.meta.subtype);
+          if(!r&&!i&&!n) {
+            assert.equal(page.getScoreMultiplier(q),multiplier);
+            page.saveGameState();
+            const resumed=quiz('MONEY','EASY',savedGame(),Object.fromEntries(storage));
+            resumed.get('startBtn').click();
+            resumed.get('proceedBtn').click();
+            assert.equal(resumed.run('moneyLevel'),level);
+            assert.equal(resumed.page.generateQuestion().meta.subtype,q.meta.subtype);
+          }
+          get('choices').children[q.options.indexOf(q.correct)].onclick();
+          const state=savedGame();
+          assert.equal(state.moneyLevel,level);
+          assert.equal(state.players[i].score,r*block+n+1);
+          advance();
+        }
+        assert.equal(new Set(turn).size,5);
+        skills[i].push(...turn);
+        assert.equal(get('finishSummary').classList.contains('hidden'),false);
+        get('proceedBtn').click();
+      }
+    }
+    assert.equal(savedGame(),null);
+    assert.equal(history().length,1);
+    const [match]=history();
+    assert.equal(match.config.currentMode,'MONEY');
+    assert.equal(match.config.moneyLevel,level);
+    assert.equal(match.config.qPerPlayer,15);
+    assert.ok(match.players.every(p=>p.score===15));
+    for(const list of skills) assert.deepEqual([...list].sort(),[...skills[0]].sort());
+    assert.equal(new Set(skills[0]).size,5);
+    const rows=progressRows(storage);
+    assert.equal(rows.length,60);
+    assert.ok(rows.every(row=>row.topic==='MONEY' && row.difficulty===level && row.isCorrect));
+    assert.equal(new Set(rows.map(row=>row.playerId)).size,4);
+  });
+}
+
+test('invalid Money save is rejected without changing or discarding the original record', () => {
+  const saved={...legacyGame(),currentMode:'MONEY',moneyLevel:'BROKEN'};
+  const {page,savedGame}=quiz('MULT','EASY',saved);
+  assert.equal(page.loadGameState(),false);
+  assert.deepEqual(savedGame(),saved);
+});

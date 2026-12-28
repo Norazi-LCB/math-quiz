@@ -259,7 +259,16 @@ function createQuizView(
   function renderQuestion(q, isFraction, showPad, submit) {
     renderHint(q, isFraction);
     updateWorkingPadVisibility(showPad);
-    if (showPad) clearWorkingPad();
+    if (showPad) {
+      clearWorkingPad();
+      if (workingPadInputEl) {
+        workingPadInputEl.placeholder = q.meta?.topic === 'MONEY'
+          ? 'Example:\n3 × RM4.50 = RM13.50\nRM20.00 − RM13.50 = RM6.50'
+          : 'Example:\n  10/11 × 3/10\n  = 10/11 × 10/3\n  = 100/33\n  = 3 1/33';
+      }
+    }
+    questionTextEl.setAttribute('data-topic', q.meta?.topic || '');
+    choicesDiv.setAttribute('data-topic', q.meta?.topic || '');
 
     questionTextEl.innerHTML = fracToHTML(q.questionText || `${q.a} ${q.operator} ${q.b} = ?`);
     questionTextEl.classList.remove('fade-in');

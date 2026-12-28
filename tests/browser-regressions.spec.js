@@ -181,3 +181,42 @@ test('learning progress survives reload and can be cleared without erasing match
   await expect(page.locator('#learningProgress')).toContainText('No learning attempts');
   expect(await page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('multQuizCompetitiveHistoryV1'), Boolean(localStorage.getItem('currentGame'))],key)).toEqual([null,'[]',true]);
 });
+
+for (const level of ['EASY','MEDIUM','HARD']) {
+  test('Money ' + level + ' runs from the launcher and resumes its saved difficulty', async ({page}) => {
+    await page.goto('/?mode=MONEY&level=' + level);
+    const quiz = page.frameLocator('#mainQuizFrame');
+    await expect(quiz.locator('[data-mode="MONEY"]')).toHaveClass(/active/);
+    await expect(quiz.locator('[data-level="' + level + '"]')).toHaveClass(/active/);
+    await quiz.locator('#startBtn').evaluate(button => {
+      const w = button.ownerDocument.defaultView;
+      const generate = w.generateQuestion;
+      w.generateQuestion = () => {
+        const q = generate();
+        button.dataset.difficulty = q.meta.difficulty;
+        button.dataset.wrong = q.options.findIndex(option => option !== q.correct);
+        return q;
+      };
+    });
+    await quiz.locator('#startBtn').click();
+    await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 1/5');
+    await expect(quiz.locator('#questionText')).toContainText(/RM|sen/);
+    await expect(quiz.locator('#choices button')).toHaveCount(4);
+    await expect(quiz.locator('#workingPadToggle')).toBeVisible();
+    expect(await quiz.locator('#startBtn').getAttribute('data-difficulty')).toBe(level);
+    const wrong = Number(await quiz.locator('#startBtn').getAttribute('data-wrong'));
+    await quiz.locator('#choices button').nth(wrong).click();
+    await expect(quiz.locator('#feedback .solution-box')).toBeVisible();
+    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('currentGame')));
+    expect(save.moneyLevel).toBe(level);
+    const learning = await page.evaluate(() => JSON.parse(localStorage.getItem('mathQuizLearningV1')).attempts);
+    expect(learning[0]).toMatchObject({ topic: 'MONEY', difficulty: level, isCorrect: false });
+    await page.goto('/?mode=MONEY&level=' + (level === 'EASY' ? 'HARD' : 'EASY'));
+    await expect(quiz.locator('#startBtn')).toHaveText('Resume Game');
+    await quiz.locator('#startBtn').click();
+    await quiz.locator('#proceedBtn').click();
+    await expect(quiz.locator('#gameTitle')).toHaveText('Round 1/3: Question 2/5');
+    const delivered = await quiz.locator('#questionText').evaluate(el => el.ownerDocument.defaultView.generateQuestion().meta.difficulty);
+    expect(delivered).toBe(level);
+  });
+}

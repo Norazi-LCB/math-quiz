@@ -1,4 +1,4 @@
-// A generator takes no arguments after its dependencies are bound. It returns
+// A generator may take a match turn after its dependencies are bound. It returns
 // { type, correct, questionText | (a, operator, b) }, plus options for MCQs.
 // Built-in generators describe the delivered skill in meta, even for mixed modes:
 // { topic, subtype, difficulty, learningObjective, answerFormat, distractors? }.
@@ -50,8 +50,8 @@ function createQuestionRegistry({ random, shuffle }, generators) {
     else if (mode === 'MIXED') mode = mixedModes[Math.floor(random() * mixedModes.length)];
 
     const generator = routes.get(mode) || routes.get('MULT');
-    return generator();
+    return generator(turn);
   }
 
-  return { generate, nextMixedTopic, nextAlgebraTopic };
+  return { generate, matchTopic, nextMixedTopic, nextAlgebraTopic };
 }

@@ -3,6 +3,8 @@
 function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   const modeKey = 'selectedMode';
   const levelKey = 'selectedFractionLevel';
+  const moneyLevelKey = 'selectedMoneyLevel';
+  const validMoneyLevel = level => ['EASY','MEDIUM','HARD'].includes(level);
   const learningKey = 'mathQuizLearningV1';
 
   function readSetup(params, currentMode) {
@@ -21,9 +23,19 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
   function saveMode(mode) { getStorage().setItem(modeKey, mode); }
   function saveLevel(level) { getStorage().setItem(levelKey, level); }
 
-  function saveGame({ currentMode, fractionLevel, currentPlayerIndex, qPerPlayer, matchId, players }) {
+  function readMoneyLevel(override, fallback) {
+    const saved = getStorage().getItem(moneyLevelKey);
+    return [override, saved, fallback].find(validMoneyLevel) || 'EASY';
+  }
+  function saveMoneyLevel(level) {
+    if (!validMoneyLevel(level)) throw new TypeError('Invalid money difficulty');
+    getStorage().setItem(moneyLevelKey, level);
+  }
+
+  function saveGame({ currentMode, fractionLevel, moneyLevel, currentPlayerIndex, qPerPlayer, matchId, players }) {
     const game = {
-      currentMode, fractionLevel, currentPlayerIndex, qPerPlayer, matchId,
+      currentMode, fractionLevel, ...(currentMode === 'MONEY' ? { moneyLevel } : {}),
+      currentPlayerIndex, qPerPlayer, matchId,
       players: players.map(p => ({
         id: p.id, name: p.name,
         score: p.score,
@@ -63,6 +75,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
           !saved.players.every(validProgress) ||
           !isCount(saved.qPerPlayer) || saved.qPerPlayer === 0 ||
           (saved.matchId != null && typeof saved.matchId !== 'string') ||
+          (saved.currentMode === 'MONEY' && !validMoneyLevel(saved.moneyLevel)) ||
           !Number.isInteger(saved.currentPlayerIndex) || saved.currentPlayerIndex < 0 ||
           saved.currentPlayerIndex >= saved.players.length) {
         throw new TypeError('Invalid saved roster or current player');
@@ -72,6 +85,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
       applyGame({
         currentMode: saved.currentMode || 'MULT',
         fractionLevel: saved.fractionLevel || 'EASY',
+        moneyLevel: saved.currentMode === 'MONEY' ? saved.moneyLevel : undefined,
         currentPlayerIndex: saved.currentPlayerIndex,
         qPerPlayer: saved.qPerPlayer,
         matchId: saved.matchId,
@@ -96,7 +110,7 @@ function createQuizStorage(getStorage, { STATE_KEY, HISTORY_KEY }) {
 
   return {
     readLearning, writeLearning, clearLearning,
-    readSetup, readLevel, saveMode, saveLevel, saveGame, recoverGame, clearGame,
+    readSetup, readLevel, saveMode, saveLevel, readMoneyLevel, saveMoneyLevel, saveGame, recoverGame, clearGame,
     readHistory, writeHistory, clearHistory
   };
 }

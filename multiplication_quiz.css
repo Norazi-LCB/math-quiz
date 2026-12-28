@@ -1029,3 +1029,20 @@ tr:hover td {
 }
 #game.card::-webkit-scrollbar { display: none; } /* Chrome/Safari */
 #game.card:hover { transform: none; box-shadow: var(--shadow-lg); } /* suppress card lift during play */
+
+
+/* Money situations are full sentences; size them for reading on small screens. */
+#questionText[data-topic="MONEY"] {
+  display: block;
+  font-size: clamp(1.15rem, 3.2vw, 1.65rem);
+  line-height: 1.45;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+.choices[data-topic="MONEY"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices[data-topic="MONEY"] button {
+  font-size: clamp(1rem, 3.5vw, 1.45rem);
+  overflow-wrap: anywhere;
+}
