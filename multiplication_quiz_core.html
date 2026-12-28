@@ -8,6 +8,7 @@
   <script src="quiz_common.js"></script>
   <script src="advanced_fraction_engine.js"></script>
   <script src="session.js"></script>
+  <script src="storage.js"></script>
   <script src="questions/registry.js"></script>
   <script src="questions/arithmetic.js"></script>
   <script src="questions/missing.js"></script>
@@ -365,12 +366,14 @@
       const leaderboardDiv = document.getElementById('leaderboard');
 
       const startBtn = document.getElementById('startBtn');
+      const HISTORY_KEY = QuizCommon.HISTORY_KEY;
+      const quizStorage = createQuizStorage(() => localStorage, QuizCommon);
 
       startBtn.addEventListener('click', event => {
         // If Hard fractions selected, persist selection but run inline (no redirect)
         if (currentMode === 'FRAC' && fractionLevel === 'HARD') {
-          localStorage.setItem('selectedMode', 'FRAC');
-          localStorage.setItem('selectedFractionLevel', 'HARD');
+          quizStorage.saveMode('FRAC');
+          quizStorage.saveLevel('HARD');
           // continue — the init/start flow will start the game inline
         }
       }, true);
@@ -1005,34 +1008,13 @@
         saveSessionToHistory(ranked);
       }
 
-      // ======= History / leaderboard in localStorage =======
-      const HISTORY_KEY = "multQuizCompetitiveHistoryV1";
-
       function saveGameState() {
-        const gameState = {
-          currentMode, 
-          fractionLevel,
-          currentPlayerIndex,
-          qPerPlayer,
-          matchId,
-          // ...
-          players: players.map(p => ({
-            name: p.name,
-            score: p.score,
-            questionsDone: p.questionsDone,
-            totalTime: p.totalTime,
-            points: p.points,
-            correctStreak: p.correctStreak,
-            targetQuestions: p.targetQuestions,
-            maxQuestions: p.maxQuestions
-          }))
-        };
-        localStorage.setItem('currentGame', JSON.stringify(gameState));
+        quizStorage.saveGame({ currentMode, fractionLevel, currentPlayerIndex, qPerPlayer, matchId, players });
       }
 
       function loadGameState() {
         try {
-          const saved = localStorage.getItem('currentGame');
+          const saved = quizStorage.readGame();
           if (saved) {
             const gameState = JSON.parse(saved);
             currentMode = gameState.currentMode || "MULT";
@@ -1051,7 +1033,7 @@
       }
 
       function clearGameState() {
-        localStorage.removeItem('currentGame');
+        quizStorage.clearGame();
       }
 
       function saveSessionToHistory(rankedPlayers) {
@@ -1088,18 +1070,18 @@
 
         let history = [];
         try {
-          history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+          history = JSON.parse(quizStorage.readHistory()) || [];
         } catch (e) {
           history = [];
         }
         history.push(session);
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        quizStorage.writeHistory(history);
       }
 
       function loadLeaderboard() {
         let history = [];
         try {
-          history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+          history = JSON.parse(quizStorage.readHistory()) || [];
         } catch (e) {
           history = [];
         }
@@ -1192,14 +1174,8 @@
 
         // Restore saved mode, optionally overridden by URL query params
         const params = new URLSearchParams(location.search);
-        const paramMode = (params.get('mode') || '').toUpperCase();
-        const paramLevel = (params.get('level') || '').toUpperCase();
-        const savedMode = localStorage.getItem('selectedMode');
-        if (paramMode) {
-          currentMode = paramMode;
-        } else if (savedMode) {
-          currentMode = savedMode;
-        }
+        const setupChoice = quizStorage.readSetup(params, currentMode);
+        currentMode = setupChoice.mode;
         document.querySelectorAll('.mode-btn').forEach(b => {
           b.classList.toggle('active', b.dataset.mode === currentMode);
         });
@@ -1210,7 +1186,7 @@
             document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentMode = btn.dataset.mode;
-            localStorage.setItem('selectedMode', currentMode);
+            quizStorage.saveMode(currentMode);
 
             // Handle level sub-selector
             const levelWrap = document.getElementById('fractionLevelSelection');
@@ -1232,7 +1208,7 @@
             document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             fractionLevel = btn.dataset.level;
-            localStorage.setItem('selectedFractionLevel', fractionLevel);
+            quizStorage.saveLevel(fractionLevel);
           });
         });
 
@@ -1245,12 +1221,7 @@
         // Initialize display for saved settings
         if (currentMode === "FRAC") {
           document.getElementById('fractionLevelSelection').style.display = "flex";
-          const savedLevel = localStorage.getItem('selectedFractionLevel');
-          if (paramLevel) {
-            fractionLevel = paramLevel;
-          } else if (savedLevel) {
-            fractionLevel = savedLevel;
-          }
+          fractionLevel = quizStorage.readLevel(setupChoice.levelOverride, fractionLevel);
           updateLevelButtons();
         }
       })();
@@ -1331,7 +1302,7 @@
       });
 
       function renderAdminDashboard() {
-        const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        const history = JSON.parse(quizStorage.readHistory() || "[]");
         renderMatchHistoryTable(history);
         renderPlayerStatsTable(history);
       }
@@ -1458,7 +1429,7 @@
 
       document.getElementById('clearHistoryBtn').addEventListener('click', () => {
         if (confirm("Are you sure you want to delete all history? This cannot be undone.")) {
-          localStorage.removeItem(HISTORY_KEY);
+          quizStorage.clearHistory();
           alert("History cleared.");
           renderAdminDashboard();
           loadLeaderboard();
