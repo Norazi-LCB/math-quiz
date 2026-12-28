@@ -712,11 +712,7 @@
       }
 
       function renderScoreboard() {
-        // Sort by points desc, then totalTime asc
-        const sorted = [...players].sort((a, b) => {
-          if (b.points !== a.points) return b.points - a.points;
-          return a.totalTime - b.totalTime;
-        });
+        const sorted = QuizSession.rankPlayers(players);
 
         // Find the current player: the one with smallest index among not finished
         const notFinished = players.filter(p => p.questionsDone < getPlayerTargetQuestions(p));
@@ -1032,11 +1028,7 @@
 
         clearGameState();
 
-        // sort players by points desc
-        const ranked = [...players].sort((a, b) => {
-          if (b.points !== a.points) return b.points - a.points;
-          return a.totalTime - b.totalTime;
-        });
+        const ranked = QuizSession.rankPlayers(players);
 
         const champion = ranked[0];
         winnerBannerEl.innerHTML =
@@ -1202,7 +1194,7 @@
           });
         });
 
-        const list = Object.values(totals).sort((a, b) => b.totalPoints - a.totalPoints);
+        const list = QuizSession.rankTotals(Object.values(totals));
 
         historyList.innerHTML = "";
         if (list.length === 0) {
@@ -1454,11 +1446,7 @@
         // Parse JSON if string
         const decoded = typeof players === 'string' ? JSON.parse(players) : players;
 
-        // Sort players by points desc, then totalTime asc
-        const sorted = [...decoded].sort((a, b) => {
-          if (b.points !== a.points) return b.points - a.points;
-          return a.totalTime - b.totalTime;
-        });
+        const sorted = QuizSession.rankPlayers(decoded);
 
         let html = `
           <table>
@@ -1550,7 +1538,7 @@
           });
         });
 
-        const sortedStats = Object.values(stats).sort((a, b) => b.totalPoints - a.totalPoints);
+        const sortedStats = QuizSession.rankTotals(Object.values(stats));
 
         sortedStats.forEach((p, index) => {
           const winRate = ((p.wins / p.matches) * 100).toFixed(0) + "%";

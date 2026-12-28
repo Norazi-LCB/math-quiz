@@ -24,5 +24,18 @@ const QuizSession = (() => {
     return { isCorrect: true, progress, speedBonus, streakBonus, totalGain };
   }
 
-  return { scoreMultiplier, scoreAnswer };
+  function rankPlayers(players) {
+    // The original array is turn order. Stable sorting a copy preserves that
+    // order when both points and elapsed time tie, including in saved history.
+    return [...players].sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      return a.totalTime - b.totalTime;
+    });
+  }
+
+  function rankTotals(entries) {
+    return [...entries].sort((a, b) => b.totalPoints - a.totalPoints);
+  }
+
+  return { scoreMultiplier, scoreAnswer, rankPlayers, rankTotals };
 })();
