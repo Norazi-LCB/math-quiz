@@ -63,6 +63,8 @@ function createMediumFractionQuestions({ random, shuffle }, helpers) {
       lcd = lcm(d1, d2);
       n1 = Math.floor(random() * (d1 - 1)) + 1;  // 1..d1-1
       n2 = Math.floor(random() * (d2 - 1)) + 1;  // 1..d2-1
+      // Each whole contains lcd equal pieces. One piece of size 1/d
+      // therefore contributes lcd/d pieces to the common numerator.
       resN = n1 * (lcd / d1) + n2 * (lcd / d2);
       attempts++;
     } while ((d1 === d2 || lcd === d1 || lcd === d2 || resN >= lcd || resN <= 0) && attempts < 80);

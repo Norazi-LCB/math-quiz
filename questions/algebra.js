@@ -32,6 +32,8 @@ function createAlgebraQuestions({ random }, { makeNumericMcqOptions, formatTopic
     } else if (kind === 2) {
       const factor = Math.floor(random() * 8) + 2;
       const unknown = Math.floor(random() * 12) + 2;
+      // Construct the right-hand side from the answer. Since factor >= 2,
+      // dividing both sides recovers a unique integer in the chosen range.
       const product = factor * unknown;
       correct = unknown;
       questionText = `Solve: ${factor}x = ${product}`;

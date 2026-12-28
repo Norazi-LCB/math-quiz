@@ -810,3 +810,46 @@ test('replay reloads once and each close button hides only its own panel', () =>
     }
   }
 });
+
+test('Hard fractions validate zero denominators and keep the sign on the whole mixed number', () => {
+  const engine = require('../advanced_fraction_engine.js');
+  assert.throws(() => engine.simplifyFraction(0, 0), /non-zero denominator/);
+  assert.deepEqual(engine.simplifyFraction(0, -4), [0, 1]);
+  assert.deepEqual(engine.simplifyFraction(2, -4), [-1, 2]);
+  assert.equal(engine.formatMixed(-7, 3), '-2 1/3');
+  assert.equal(engine.parseAnswerValue('-2 1/3'), -7 / 3);
+});
+
+test('the registry accepts a new family without browser globals or a dispatcher change', () => {
+  const sandbox = vm.createContext({});
+  vm.runInContext(read('questions/registry.js'), sandbox);
+  const question = { type: 'input', correct: 6, questionText: 'Double 3' };
+  const registry = sandbox.createQuestionRegistry(
+    { random: () => 0, shuffle: list => list },
+    { DOUBLE: () => question, MULT: () => 'default' }
+  );
+  assert.equal(registry.generate('DOUBLE'), question);
+  assert.equal(registry.generate('unknown'), 'default');
+});
+
+test('session rules accept frozen players and return changes without browser globals', () => {
+  const session = vm.runInNewContext(read('session.js') + '\nQuizSession');
+  const p = Object.freeze({ ...player('A'), correctStreak: 1 });
+  const roster = Object.freeze([p, Object.freeze({ ...player('B'), points: 10 })]);
+  assert.equal(session.scoreAnswer(p, 1, 1, 2, 1.3).totalGain, 208);
+  assert.equal(p.points, 0);
+  assert.equal(session.rankPlayers(roster)[0].name, 'B');
+  assert.equal(roster[0], p);
+});
+
+test('the launcher loads the core and its controls precede the classic browser entry point', () => {
+  assert.match(read('index.html'), /<iframe[^>]*id="mainQuizFrame"[^>]*src="multiplication_quiz_core.html"/);
+  const entry = html.indexOf('<script src="quiz_browser.js"></script>');
+  assert.ok(entry > 0);
+  assert.equal(html.match(/src="quiz_browser.js"/g).length, 1);
+  for (const id of ['startBtn', 'playAgainBtn', 'adminBtn', 'workingPadToggle', 'clearHistoryBtn']) {
+    assert.ok(html.slice(0, entry).includes('id="' + id + '"'), id);
+  }
+  assert.ok(html.slice(0, entry).includes('src="quiz_config.js"'));
+  assert.doesNotMatch(html, /\sonclick\s*=/i);
+});

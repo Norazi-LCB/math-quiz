@@ -53,6 +53,8 @@
     if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || denominator === 0) {
       throw new Error('Fraction requires integer values and a non-zero denominator.');
     }
+    // Validate first so 0/0 cannot become zero. A positive denominator and
+    // common-factor reduction give 2/-4 and -1/2 the same pair, [-1, 2].
     if (numerator === 0) return [0, 1];
     const sign = denominator < 0 ? -1 : 1;
     const divisor = gcd(numerator, denominator);
@@ -68,6 +70,8 @@
     const [n, d] = simplifyFraction(numerator, denominator);
     if (d === 1) return String(n);
     if (Math.abs(n) < d) return `${n}/${d}`;
+    // The sign belongs to the whole mixed number. For -7/3 the whole
+    // part is -2 and the unsigned remainder is 1, displayed as -2 1/3.
     const whole = Math.trunc(n / d);
     const remainder = Math.abs(n % d);
     return remainder === 0 ? String(whole) : `${whole} ${remainder}/${d}`;
