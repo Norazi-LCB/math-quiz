@@ -338,13 +338,11 @@
       function generateQuestion() { return questionRegistry.generate(currentMode); }
 
       function isHardFracMode() {
-        return currentMode === 'FRAC' && fractionLevel === 'HARD';
+        return QuizSession.isHardFraction(currentMode, fractionLevel);
       }
 
       function getRoundRobinConfig() {
-        if (isHardFracMode()) return HARD_FRAC_CONFIG;
-        if (currentMode === 'TOPIC_MIXED' || currentMode === 'ALGEBRA_MIXED') return TOPIC_MIXED_CONFIG;
-        return null;
+        return QuizSession.roundConfig(currentMode, fractionLevel, HARD_FRAC_CONFIG, TOPIC_MIXED_CONFIG);
       }
 
       function isRoundRobinMode() {
@@ -484,24 +482,7 @@
       }
 
       function initPlayersFromConfig() {
-        const roundRobinConfig = getRoundRobinConfig();
-        const initialTarget = roundRobinConfig
-          ? roundRobinConfig.questionsPerRound
-          : qPerPlayer;
-        const maxTarget = roundRobinConfig
-          ? roundRobinConfig.totalQuestionsPerPlayer
-          : qPerPlayer;
-
-        players = (GAME_CONFIG.players || []).map(p => ({
-          name: p.name,
-          score: 0,
-          questionsDone: 0,
-          totalTime: 0,
-          points: 0,       // competitive score
-          correctStreak: 0, // for combo bonus
-          targetQuestions: initialTarget,
-          maxQuestions: maxTarget
-        }));
+        players = QuizSession.createPlayers(GAME_CONFIG.players || [], getRoundRobinConfig(), qPerPlayer);
       }
 
       function getPlayerTargetQuestions(player) {
@@ -509,28 +490,7 @@
       }
 
       function getRoundRobinInfo(player) {
-        const config = getRoundRobinConfig();
-        if (!config) return null;
-        const questionsPerRound = config.questionsPerRound;
-        const totalRounds = config.rounds;
-        const maxQuestions = player.maxQuestions ?? config.totalQuestionsPerPlayer;
-        if (player.questionsDone >= maxQuestions) {
-          return {
-            round: totalRounds,
-            totalRounds,
-            questionInRound: questionsPerRound,
-            questionsPerRound
-          };
-        }
-        const completedRounds = Math.floor(player.questionsDone / questionsPerRound);
-        const round = Math.min(completedRounds + 1, totalRounds);
-        const questionInRound = (player.questionsDone % questionsPerRound) + 1;
-        return {
-          round,
-          totalRounds,
-          questionInRound,
-          questionsPerRound
-        };
+        return QuizSession.roundInfo(player, getRoundRobinConfig());
       }
 
       function everyoneDone() {
@@ -736,11 +696,7 @@
           const avg = p.questionsDone ? (p.totalTime / p.questionsDone).toFixed(2) : "-";
           const roundInfo = getRoundRobinInfo(p);
           if (roundInfo) {
-            const questionsPerRound = roundInfo.questionsPerRound;
-            const completedRound = Math.floor((p.questionsDone - 1) / questionsPerRound) + 1;
-            const displayRound = p.questionsDone % questionsPerRound === 0 && p.questionsDone > 0
-              ? Math.min(completedRound + 1, roundInfo.totalRounds)
-              : roundInfo.round;
+            const displayRound = QuizSession.scoreboardRound(p.questionsDone, roundInfo);
             const maxQuestions = p.maxQuestions ?? getRoundRobinConfig().totalQuestionsPerPlayer;
             metaEl.textContent = `Round ${displayRound}/${roundInfo.totalRounds}, Q${roundInfo.questionInRound}/${roundInfo.questionsPerRound} • Answered: ${p.questionsDone}/${maxQuestions}, Correct: ${p.score} • Avg time: ${avg}s`;
           } else {
@@ -760,10 +716,10 @@
 
         if (QuizSession.turnComplete(player, qPerPlayer)) {
           const avgTime = player.questionsDone ? (player.totalTime / player.questionsDone).toFixed(2) : "-";
-          const isFinal = player.questionsDone >= player.maxQuestions;
           const roundRobinConfig = getRoundRobinConfig();
-          const questionsPerRound = roundRobinConfig ? roundRobinConfig.questionsPerRound : getPlayerTargetQuestions(player);
-          const blockRound = Math.floor(player.questionsDone / questionsPerRound);
+          const { isFinal, blockRound, nextIndex, nextRound } = QuizSession.turnSummary(
+            players, currentPlayerIndex, roundRobinConfig, qPerPlayer
+          );
 
           let roundSummaryText = `<p>${player.name} completed all questions.</p>`;
           if (roundRobinConfig) {
@@ -783,19 +739,14 @@
       `;
           document.getElementById('finishSummary').classList.remove('hidden');
 
-          const nextIdx = getNextPlayerIndex(currentPlayerIndex + 1);
           const display = document.getElementById('currentTurnDisplay');
-          if (nextIdx !== null) {
-            const nextRoundInfo = getRoundRobinInfo(players[nextIdx]);
-            const when = nextRoundInfo ? `(Round ${nextRoundInfo.round})` : 'Now';
-            display.textContent = `Next: ${players[nextIdx].name}'s Turn ${when}`;
-          } else if (roundRobinConfig && (!isFinal || players.some(p => p.questionsDone < p.maxQuestions))) {
-            display.textContent = `Next: ${players[0].name}'s Turn (Round ${blockRound + 1})`;
+          if (nextIndex !== null) {
+            const when = roundRobinConfig ? `(Round ${nextRound})` : 'Now';
+            display.textContent = `Next: ${players[nextIndex].name}'s Turn ${when}`;
           } else {
             display.textContent = 'Match Complete!';
           }
-
-          document.getElementById('currentTurnDisplay').classList.remove('hidden');
+          display.classList.remove('hidden');
           proceedBtn.classList.remove('hidden');
           document.getElementById('questionSection').classList.add('hidden');
           document.querySelector('.timer').classList.add('hidden');
@@ -1087,19 +1038,10 @@
             currentMode = gameState.currentMode || "MULT";
             fractionLevel = gameState.fractionLevel || "EASY";
             currentPlayerIndex = gameState.currentPlayerIndex;
-            qPerPlayer = gameState.qPerPlayer;
             const roundRobinConfig = getRoundRobinConfig();
-            if (roundRobinConfig) {
-              qPerPlayer = roundRobinConfig.questionsPerRound;
-            }
+            qPerPlayer = QuizSession.blockSize(roundRobinConfig, gameState.qPerPlayer);
             matchId = gameState.matchId;
-            players = (gameState.players || []).map(p => ({
-              ...p,
-              targetQuestions: p.targetQuestions ?? qPerPlayer,
-              maxQuestions: p.maxQuestions ?? (isRoundRobinMode()
-                ? getRoundRobinConfig().totalQuestionsPerPlayer
-                : qPerPlayer)
-            }));
+            players = QuizSession.restorePlayers(gameState.players || [], roundRobinConfig, qPerPlayer);
             return true;
           }
         } catch (e) {
@@ -1117,9 +1059,7 @@
         matchId = matchId || Math.random().toString(36).slice(2, 10);
 
         const roundRobinConfig = getRoundRobinConfig();
-        const totalQ = roundRobinConfig
-          ? roundRobinConfig.totalQuestionsPerPlayer
-          : qPerPlayer;
+        const totalQ = QuizSession.matchSize(roundRobinConfig, qPerPlayer);
 
         const session = {
           id: matchId,
@@ -1229,10 +1169,7 @@
             showPlayerReady();
           } else {
             // New game
-            // Round-robin modes use their configured questions-per-round target.
-            qPerPlayer = isRoundRobinMode()
-              ? getRoundRobinConfig().questionsPerRound
-              : GAME_CONFIG.defaultQuestionsPerPlayer;
+            qPerPlayer = QuizSession.blockSize(getRoundRobinConfig(), GAME_CONFIG.defaultQuestionsPerPlayer);
             initPlayersFromConfig();
 
             if (players.length === 0) {
@@ -1326,20 +1263,13 @@
           document.getElementById('scoreboard').classList.remove('hidden');
           document.getElementById('currentTurnDisplay').classList.add('hidden');
 
-          const roundRobinConfig = getRoundRobinConfig();
-          let nextIndex = getNextPlayerIndex(currentPlayerIndex + 1);
-          if (nextIndex === null && roundRobinConfig) {
-            const anyNotFinished = players.some(p => p.questionsDone < (p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer));
-            if (anyNotFinished) {
-              players.forEach(p => {
-                p.targetQuestions = Math.min(
-                  (p.targetQuestions ?? roundRobinConfig.questionsPerRound) + roundRobinConfig.questionsPerRound,
-                  p.maxQuestions ?? roundRobinConfig.totalQuestionsPerPlayer
-                );
-              });
-              saveGameState();
-              nextIndex = getNextPlayerIndex(0);
-            }
+          const { nextIndex, targets } = QuizSession.advanceTurn(
+            players, currentPlayerIndex, getRoundRobinConfig(), qPerPlayer
+          );
+          if (targets) {
+            players.forEach((p, i) => { p.targetQuestions = targets[i]; });
+            // Existing saves contain the new targets with the previous player's index.
+            saveGameState();
           }
 
           if (nextIndex === null) {

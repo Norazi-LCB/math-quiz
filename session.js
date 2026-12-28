@@ -59,8 +59,101 @@ const QuizSession = (() => {
     return players.every(p => p.questionsDone >= (p.maxQuestions ?? targetQuestions(p, fallback)));
   }
 
+  function isHardFraction(mode, level) {
+    return mode === 'FRAC' && level === 'HARD';
+  }
+
+  function roundConfig(mode, level, hard, mixed) {
+    if (isHardFraction(mode, level)) return hard;
+    if (mode === 'TOPIC_MIXED' || mode === 'ALGEBRA_MIXED') return mixed;
+    return null;
+  }
+
+  function blockSize(config, fallback) {
+    return config ? config.questionsPerRound : fallback;
+  }
+
+  function matchSize(config, fallback) {
+    return config ? config.totalQuestionsPerPlayer : fallback;
+  }
+
+  function createPlayers(roster, config, fallback) {
+    return roster.map(p => ({
+      name: p.name,
+      score: 0, questionsDone: 0, totalTime: 0, points: 0, correctStreak: 0,
+      targetQuestions: blockSize(config, fallback),
+      maxQuestions: matchSize(config, fallback)
+    }));
+  }
+
+  function restorePlayers(saved, config, fallback) {
+    return saved.map(p => ({
+      ...p,
+      targetQuestions: p.targetQuestions ?? blockSize(config, fallback),
+      maxQuestions: p.maxQuestions ?? matchSize(config, fallback)
+    }));
+  }
+
+  function roundInfo(player, config) {
+    if (!config) return null;
+    const { questionsPerRound, rounds: totalRounds } = config;
+    const max = player.maxQuestions ?? config.totalQuestionsPerPlayer;
+    // A completed block points to question one of the next round. At the
+    // match limit there is no next question, so keep the last one visible.
+    if (player.questionsDone >= max) {
+      return { round: totalRounds, totalRounds, questionInRound: questionsPerRound, questionsPerRound };
+    }
+    const completed = Math.floor(player.questionsDone / questionsPerRound);
+    return {
+      round: Math.min(completed + 1, totalRounds),
+      totalRounds,
+      questionInRound: (player.questionsDone % questionsPerRound) + 1,
+      questionsPerRound
+    };
+  }
+
+  function scoreboardRound(done, info) {
+    if (done > 0 && done % info.questionsPerRound === 0) {
+      return Math.min(done / info.questionsPerRound + 1, info.totalRounds);
+    }
+    return info.round;
+  }
+
+  function turnSummary(players, index, config, fallback) {
+    const current = players[index];
+    const isFinal = current.questionsDone >= current.maxQuestions;
+    const blockRound = config ? Math.floor(current.questionsDone / config.questionsPerRound) : null;
+    const nextIndex = nextPlayerIndex(players, index + 1, fallback);
+    if (nextIndex !== null) {
+      return { isFinal, blockRound, nextIndex, nextRound: roundInfo(players[nextIndex], config)?.round };
+    }
+    // The summary previews player one before the next round's targets are applied.
+    if (config && (!isFinal || players.some(p => p.questionsDone < p.maxQuestions))) {
+      return { isFinal, blockRound, nextIndex: 0, nextRound: blockRound + 1 };
+    }
+    return { isFinal, blockRound, nextIndex: null };
+  }
+
+  function advanceTurn(players, index, config, fallback) {
+    const nextIndex = nextPlayerIndex(players, index + 1, fallback);
+    if (nextIndex !== null || !config) return { nextIndex };
+    const unfinished = players.some(p => p.questionsDone < (p.maxQuestions ?? config.totalQuestionsPerPlayer));
+    if (!unfinished) return { nextIndex: null };
+
+    // Targets are cumulative. Only raise them once the whole table finishes
+    // the current block, and respect any individual limit restored from a save.
+    const targets = players.map(p => Math.min(
+      (p.targetQuestions ?? config.questionsPerRound) + config.questionsPerRound,
+      p.maxQuestions ?? config.totalQuestionsPerPlayer
+    ));
+    const first = players.findIndex((p, i) => p.questionsDone < targets[i]);
+    return { nextIndex: first === -1 ? null : first, targets };
+  }
+
   return {
     scoreMultiplier, scoreAnswer, rankPlayers, rankTotals,
-    targetQuestions, turnComplete, nextPlayerIndex, everyoneDone
+    targetQuestions, turnComplete, nextPlayerIndex, everyoneDone,
+    isHardFraction, roundConfig, blockSize, matchSize, createPlayers, restorePlayers,
+    roundInfo, scoreboardRound, turnSummary, advanceTurn
   };
 })();
