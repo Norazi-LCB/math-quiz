@@ -9,6 +9,7 @@
   <script src="advanced_fraction_engine.js"></script>
   <script src="session.js"></script>
   <script src="storage.js"></script>
+  <script src="history.js"></script>
   <script src="questions/registry.js"></script>
   <script src="questions/arithmetic.js"></script>
   <script src="questions/missing.js"></script>
@@ -368,6 +369,10 @@
       const startBtn = document.getElementById('startBtn');
       const HISTORY_KEY = QuizCommon.HISTORY_KEY;
       const quizStorage = createQuizStorage(() => localStorage, QuizCommon);
+      const quizHistory = createQuizHistory(quizStorage, QuizSession, {
+        now: () => new Date(),
+        random: () => Math.random()
+      });
 
       startBtn.addEventListener('click', event => {
         // If Hard fractions selected, persist selection but run inline (no redirect)
@@ -1030,55 +1035,16 @@
       }
 
       function saveSessionToHistory(rankedPlayers) {
-        const now = new Date();
-        matchId = matchId || Math.random().toString(36).slice(2, 10);
-
-        const roundRobinConfig = getRoundRobinConfig();
-        const totalQ = QuizSession.matchSize(roundRobinConfig, qPerPlayer);
-
-        const session = {
-          id: matchId,
-          timestamp: now.toISOString(),
-          players: rankedPlayers.map(p => ({
-            name: p.name,
-            points: p.points,
-            score: p.score,
-            questionsDone: p.questionsDone,
-            totalTime: p.totalTime
-          })),
-          config: {
-            baseTables: GAME_CONFIG.baseTables,
-            otherMin: GAME_CONFIG.otherMin,
-            otherMax: GAME_CONFIG.otherMax,
-            qPerPlayer: totalQ,
-            currentMode,
-            fractionLevel,
-            ...(roundRobinConfig ? {
-              rounds: roundRobinConfig.rounds,
-              questionsPerRound: roundRobinConfig.questionsPerRound,
-              totalQuestionsPerPlayer: roundRobinConfig.totalQuestionsPerPlayer
-            } : {})
-          }
-        };
-
-        let history = [];
-        try {
-          history = JSON.parse(quizStorage.readHistory()) || [];
-        } catch (e) {
-          history = [];
-        }
-        history.push(session);
-        quizStorage.writeHistory(history);
+        const identity = quizHistory.identifyMatch(matchId);
+        // Keep the assigned ID even if the subsequent storage write fails.
+        matchId = identity.id;
+        quizHistory.append(identity, rankedPlayers, {
+          config: GAME_CONFIG, roundConfig: getRoundRobinConfig(), qPerPlayer, currentMode, fractionLevel
+        });
       }
 
       function loadLeaderboard() {
-        let history = [];
-        try {
-          history = JSON.parse(quizStorage.readHistory()) || [];
-        } catch (e) {
-          history = [];
-        }
-
+        const history = quizHistory.readMatches();
         const totals = {};
         history.forEach(session => {
           session.players.forEach(p => {
@@ -1295,7 +1261,7 @@
       });
 
       function renderAdminDashboard() {
-        const history = JSON.parse(quizStorage.readHistory() || "[]");
+        const history = quizHistory.readAdminMatches();
         renderMatchHistoryTable(history);
         renderPlayerStatsTable(history);
       }
