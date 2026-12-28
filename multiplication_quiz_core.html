@@ -12,6 +12,7 @@
   <script src="questions/missing.js"></script>
   <script src="questions/numeric.js"></script>
   <script src="questions/topics.js"></script>
+  <script src="questions/algebra.js"></script>
 <style>
 /* ===== CHALKBOARD SOLUTION MODAL ===== */
 .sol-modal-overlay{
@@ -312,6 +313,7 @@
       const questionTools = { random: () => Math.random(), shuffle };
       const numericTools = createNumericQuestionTools(questionTools);
       const topicQuestions = createTopicQuestions(questionTools, numericTools);
+      const algebraQuestions = createAlgebraQuestions(questionTools, numericTools);
       const questionRegistry = createQuestionRegistry(questionTools, {
         ...createArithmeticQuestions(questionTools, GAME_CONFIG),
         MISSING: createMissingQuestion(questionTools, GAME_CONFIG),
@@ -993,129 +995,9 @@
       function generatePercentQuestion() { return topicQuestions.generatePercentQuestion(); }
       function generateRatioQuestion() { return topicQuestions.generateRatioQuestion(); }
 
-      function formatSignedInteger(value) {
-        return value < 0 ? `−${Math.abs(value)}` : String(value);
-      }
-
-      function generateAlgebraQuestion() {
-        const kind = Math.floor(Math.random() * 4);
-        let correct, questionText, solutionSteps;
-
-        if (kind === 0) {
-          const unknown = Math.floor(Math.random() * 19) + 2;
-          const addend = Math.floor(Math.random() * 15) + 2;
-          const total = unknown + addend;
-          correct = unknown;
-          questionText = `Solve: x + ${addend} = ${total}`;
-          solutionSteps = [
-            `We need x on its own. Since ${addend} is being added to x, undo that by subtracting ${addend} from both sides.`,
-            `x = ${total} − ${addend} = ${correct}.`,
-            `Check it in the original equation: ${correct} + ${addend} = ${total}, so it works.`
-          ];
-        } else if (kind === 1) {
-          const subtrahend = Math.floor(Math.random() * 15) + 2;
-          const correctValue = Math.floor(Math.random() * 19) + subtrahend + 2;
-          const difference = correctValue - subtrahend;
-          correct = correctValue;
-          questionText = `Solve: x − ${subtrahend} = ${difference}`;
-          solutionSteps = [
-            `We need x on its own. Since ${subtrahend} is being subtracted, undo that by adding ${subtrahend} to both sides.`,
-            `x = ${difference} + ${subtrahend} = ${correct}.`,
-            `Check: ${correct} − ${subtrahend} = ${difference}, just as the question says.`
-          ];
-        } else if (kind === 2) {
-          const factor = Math.floor(Math.random() * 8) + 2;
-          const unknown = Math.floor(Math.random() * 12) + 2;
-          const product = factor * unknown;
-          correct = unknown;
-          questionText = `Solve: ${factor}x = ${product}`;
-          solutionSteps = [
-            `${factor}x means ${factor} multiplied by x. To get x by itself, undo that multiplication by dividing both sides by ${factor}.`,
-            `x = ${product} ÷ ${factor} = ${correct}.`,
-            `Check: ${factor} × ${correct} = ${product}, so the equation balances.`
-          ];
-        } else {
-          const value = Math.floor(Math.random() * 10) + 1;
-          const coefficient = Math.floor(Math.random() * 8) + 2;
-          const constant = Math.floor(Math.random() * 15) + 2;
-          correct = coefficient * value + constant;
-          questionText = `If x = ${value}, find ${coefficient}x + ${constant}.`;
-          solutionSteps = [
-            `Substitution means replacing each x with its value. Here, x is ${value}, so ${coefficient}x + ${constant} becomes ${coefficient} × ${value} + ${constant}.`,
-            `Do the multiplication first: ${coefficient} × ${value} = ${coefficient * value}.`,
-            `Now add ${constant}: ${coefficient * value} + ${constant} = ${correct}.`
-          ];
-        }
-
-        return {
-          correct,
-          options: makeNumericMcqOptions(correct, [
-            correct + 1, correct - 1, correct + 2, correct * 2
-          ]),
-          type: 'mcq',
-          questionText,
-          solution: formatTopicSolution(solutionSteps)
-        };
-      }
-
-      function generateIntegerOrderQuestion() {
-        const kind = Math.floor(Math.random() * 4);
-        let a, b, c, correct, questionText, solutionSteps;
-
-        if (kind === 0) {
-          a = Math.floor(Math.random() * 25) - 12;
-          b = Math.floor(Math.random() * 21) - 10;
-          correct = a + b;
-          questionText = `Calculate: ${formatSignedInteger(a)} + (${formatSignedInteger(b)})`;
-          solutionSteps = [
-            `When adding integers with the same sign, add their sizes and keep the sign. With different signs, subtract the smaller size from the larger and keep the sign of the number with the larger size.`,
-            `${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(correct)}.`,
-            `A quick check: the answer's sign follows the larger-sized number when the signs differ.`
-          ];
-        } else if (kind === 1) {
-          a = Math.floor(Math.random() * 25) - 12;
-          b = Math.floor(Math.random() * 21) - 10;
-          correct = a - b;
-          questionText = `Calculate: ${formatSignedInteger(a)} − (${formatSignedInteger(b)})`;
-          solutionSteps = [
-            `Subtracting an integer is the same as adding its opposite. So ${formatSignedInteger(a)} − (${formatSignedInteger(b)}) becomes ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}).`,
-            `Now add the integers: ${formatSignedInteger(a)} + (${formatSignedInteger(-b)}) = ${formatSignedInteger(correct)}.`,
-            `This is why subtracting a negative changes into addition.`
-          ];
-        } else if (kind === 2) {
-          a = Math.floor(Math.random() * 25) - 12;
-          b = Math.floor(Math.random() * 8) + 2;
-          c = Math.floor(Math.random() * 8) + 2;
-          correct = a + b * c;
-          questionText = `Calculate: ${formatSignedInteger(a)} + ${b} × ${c}`;
-          solutionSteps = [
-            `Order of operations says multiplication comes before addition, so do ${b} × ${c} first.`,
-            `${b} × ${c} = ${b * c}. Now add that to ${formatSignedInteger(a)}: ${formatSignedInteger(a)} + ${b * c} = ${formatSignedInteger(correct)}.`,
-            `Doing the addition first would change the expression, so the order matters.`
-          ];
-        } else {
-          a = Math.floor(Math.random() * 21) - 10;
-          b = Math.floor(Math.random() * 21) - 10;
-          c = Math.floor(Math.random() * 8) + 2;
-          correct = (a + b) * c;
-          questionText = `Calculate: (${formatSignedInteger(a)} + (${formatSignedInteger(b)})) × ${c}`;
-          solutionSteps = [
-            `Brackets come first, so add inside them: ${formatSignedInteger(a)} + (${formatSignedInteger(b)}) = ${formatSignedInteger(a + b)}.`,
-            `Now multiply by ${c}: ${formatSignedInteger(a + b)} × ${c} = ${formatSignedInteger(correct)}.`,
-            `The brackets tell us to finish that addition before multiplying.`
-          ];
-        }
-
-        return {
-          correct,
-          options: makeNumericMcqOptions(correct, [
-            correct + 1, correct - 1, correct + 2, correct * 2
-          ]),
-          type: 'mcq',
-          questionText,
-          solution: formatTopicSolution(solutionSteps)
-        };
-      }
+      function formatSignedInteger(value) { return algebraQuestions.formatSignedInteger(value); }
+      function generateAlgebraQuestion() { return algebraQuestions.generateAlgebraQuestion(); }
+      function generateIntegerOrderQuestion() { return algebraQuestions.generateIntegerOrderQuestion(); }
 
       function showPlayerReady() {
         const player = players[currentPlayerIndex];
