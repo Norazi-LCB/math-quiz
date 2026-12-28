@@ -13,7 +13,7 @@ const scripts = Array.from(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/
   return new vm.Script(file ? read(file) : match[2], { filename: file || 'core-inline.js' });
 });
 
-// Only the DOM operations exercised by startup, scoring and turn transitions are modeled.
+// Model the operations that these tests inspect. Playwright covers full DOM behavior.
 function element() {
   const classes = new Set(['hidden']);
   const clicks = [];
@@ -36,19 +36,27 @@ function element() {
   };
 }
 
-function quiz(mode, level = 'EASY', saved) {
+function quiz(mode, level = 'EASY', saved, initial = {}) {
   const elements = new Map();
   function get(id) {
     if (!elements.has(id)) elements.set(id, element());
     return elements.get(id);
   }
-  const storage = new Map();
+  const buttons = {};
+  for (const [, key, value] of html.matchAll(/data-(mode|level)="([^"]+)"/g)) {
+    const button = get(key + ':' + value);
+    button.dataset = { [key]: value };
+    (buttons['.' + key + '-btn'] ??= []).push(button);
+  }
+  const storage = new Map(Object.entries(initial));
   if (saved) storage.set('currentGame', JSON.stringify(saved));
   const delays = [];
   const pending = [];
+  const errors = [];
   const page = vm.createContext({
-    URLSearchParams, location: { search: '?mode=' + mode + '&level=' + level },
-    document: { getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: element },
+    URLSearchParams, location: { search: mode === undefined ? '' : '?mode=' + mode + '&level=' + level },
+    console: { error: (...args) => errors.push(args), warn() {} },
+    document: { getElementById: get, querySelector: get, querySelectorAll: selector => buttons[selector] || [], createElement: element },
     localStorage: {
       setItem: (k, v) => storage.set(k, String(v)), getItem: k => storage.get(k) ?? null,
       removeItem: k => storage.delete(k)
@@ -64,7 +72,7 @@ function quiz(mode, level = 'EASY', saved) {
   run('Math.random = random');
   scripts.forEach(script => script.runInContext(page, { timeout: 5000 }));
   return {
-    page, run, get, delays,
+    page, run, get, delays, storage, errors,
     advance() { assert.equal(pending.length, 1); pending.shift()(); },
     savedGame: () => JSON.parse(storage.get('currentGame') ?? 'null'),
     history: () => JSON.parse(storage.get('multQuizCompetitiveHistoryV1') ?? '[]')
@@ -337,3 +345,187 @@ for (const [mode, level, rounds, block] of [
     assert.ok(match.players.every(p => p.score === total && p.totalTime === total && p.questionsDone === total));
   });
 }
+
+const historyKey = 'multQuizCompetitiveHistoryV1';
+
+test('saved choices initialize setup, while URL overrides wait until GO to persist Hard', () => {
+  const stored = { selectedMode: 'FRAC', selectedFractionLevel: 'MEDIUM' };
+  const saved = quiz(undefined, undefined, undefined, stored);
+  assert.ok(saved.get('mode:FRAC').classList.contains('active'));
+  assert.ok(saved.get('level:MEDIUM').classList.contains('active'));
+  assert.equal(saved.get('fractionLevelSelection').style.display, 'flex');
+
+  const { get, storage } = quiz('frac', 'hard', undefined, { ...stored, selectedMode: 'MIXED' });
+  assert.ok(get('mode:FRAC').classList.contains('active'));
+  assert.ok(get('level:HARD').classList.contains('active'));
+  assert.equal(storage.get('selectedMode'), 'MIXED');
+  assert.equal(storage.get('selectedFractionLevel'), 'MEDIUM');
+  get('startBtn').click();
+  assert.deepEqual(Object.fromEntries(storage), { selectedMode: 'FRAC', selectedFractionLevel: 'HARD' });
+});
+
+test('non-fraction setup skips the saved level and clicks persist only the chosen preference', () => {
+  const { get, storage, run } = quiz('MULT', 'HARD', undefined, { selectedFractionLevel: 'MEDIUM' });
+  assert.equal(run('fractionLevel'), 'EASY');
+  get('mode:FRAC').click();
+  assert.ok(get('level:EASY').classList.contains('active'));
+  assert.equal(storage.get('selectedMode'), 'FRAC');
+  assert.equal(storage.get('selectedFractionLevel'), 'MEDIUM');
+  get('level:HARD').disabled = true;
+  get('level:HARD').click();
+  assert.equal(storage.get('selectedFractionLevel'), 'MEDIUM');
+  get('level:EASY').click();
+  assert.equal(storage.get('selectedFractionLevel'), 'EASY');
+  get('mode:MISSING').click();
+  assert.equal(get('fractionLevelSelection').style.display, 'none');
+  assert.equal(storage.get('selectedMode'), 'MISSING');
+});
+
+test('Hard capture persists choices before Resume rereads the prior game', () => {
+  const saved = { ...legacyGame(), currentMode: 'MULT', fractionLevel: 'EASY' };
+  const { get, storage, run } = quiz('FRAC', 'HARD', saved);
+  get('startBtn').click();
+  assert.equal(run('currentMode'), 'MULT');
+  assert.equal(run('fractionLevel'), 'EASY');
+  assert.equal(storage.get('selectedMode'), 'FRAC');
+  assert.equal(storage.get('selectedFractionLevel'), 'HARD');
+});
+
+test('save projects only the legacy fields and clearing a game preserves unrelated keys', () => {
+  const { page, savedGame, storage, run } = quiz(undefined, undefined, undefined, {
+    selectedMode: 'MULT', selectedFractionLevel: 'MEDIUM', [historyKey]: '[]'
+  });
+  run("players = [{name:'A', points:7, questionsDone:2, score:1, correctStreak:1, totalTime:4, targetQuestions:7, maxQuestions:7, extra:'omit'}]");
+  page.saveGameState();
+  assert.deepEqual(savedGame(), {
+    currentMode: 'MULT', fractionLevel: 'EASY', currentPlayerIndex: 0, qPerPlayer: 7, matchId: null,
+    players: [{ name: 'A', score: 1, questionsDone: 2, totalTime: 4, points: 7, correctStreak: 1, targetQuestions: 7, maxQuestions: 7 }]
+  });
+  page.clearGameState();
+  assert.deepEqual(Object.fromEntries(storage), { selectedMode: 'MULT', selectedFractionLevel: 'MEDIUM', [historyKey]: '[]' });
+});
+
+test('legacy missing fields default to MULT and EASY, preserving explicit zero targets', () => {
+  const saved = { currentPlayerIndex: 0, qPerPlayer: 4, players: [{ ...player('A'), targetQuestions: 0 }] };
+  const { page, savedGame } = quiz('FRAC', 'HARD', saved);
+  assert.equal(page.loadGameState(), true);
+  page.saveGameState();
+  assert.deepEqual(savedGame(), {
+    ...saved, currentMode: 'MULT', fractionLevel: 'EASY',
+    players: [{ ...saved.players[0], maxQuestions: 4 }]
+  });
+});
+
+test('missing, unreadable and malformed saves keep their distinct recovery side effects', () => {
+  const { page, errors, storage, run } = quiz('MULT');
+  assert.equal(page.loadGameState(), false);
+  assert.equal(errors.length, 0);
+  storage.set('currentGame', '{');
+  assert.equal(page.loadGameState(), false);
+  assert.equal(storage.get('currentGame'), '{');
+  assert.equal(errors[0][0], 'Failed to load game state');
+  assert.equal(errors[0][1].name, 'SyntaxError');
+  storage.set('currentGame', JSON.stringify({ ...legacyGame(), players: {} }));
+  assert.equal(page.loadGameState(), false);
+  assert.equal(errors[1][1].name, 'TypeError');
+  // A bad roster fails after the header was applied and before replacing the live players.
+  assert.equal(run("currentMode + '/' + fractionLevel + '/' + qPerPlayer + '/' + currentPlayerIndex + '/' + matchId"), 'FRAC/HARD/3/3/legacy');
+  assert.equal(run('players.length'), 0);
+  page.localStorage.getItem = () => { throw new Error('blocked'); };
+  assert.equal(page.loadGameState(), false);
+  assert.equal(errors[2][1].message, 'blocked');
+});
+
+test('write and remove failures propagate, including after assigning a new match ID', () => {
+  const { page, run } = quiz('MULT');
+  page.localStorage.setItem = () => { throw new Error('quota'); };
+  page.localStorage.removeItem = () => { throw new Error('blocked'); };
+  assert.throws(() => page.saveGameState(), /quota/);
+  assert.throws(() => page.clearGameState(), /blocked/);
+  assert.throws(() => page.saveSessionToHistory([]), /quota/);
+  assert.ok(run('matchId'));
+});
+
+test('match history appends past historyLimit, reuses IDs and projects ranked players', () => {
+  const { page, run, history, storage } = quiz('FRAC', 'HARD');
+  storage.set(historyKey, JSON.stringify(Array.from({ length: 10 }, (_, id) => ({ id }))));
+  const fixedTime = '2025-01-02T03:04:05.000Z';
+  page.Date = class extends Date { constructor() { super(fixedTime); } };
+  run('Math.random = () => 0.123456789');
+  const winner = { ...player('First'), points: 150, score: 1, questionsDone: 1, totalTime: 2 };
+  page.saveSessionToHistory([winner]);
+  run('Math.random = () => { throw new Error("unexpected redraw"); }');
+  page.saveSessionToHistory([winner]);
+  assert.equal(history().length, 12);
+  assert.deepEqual(history()[0], { id: 0 });
+  assert.deepEqual(history()[10], history()[11]);
+  assert.deepEqual(history()[10], {
+    id: (0.123456789).toString(36).slice(2, 10), timestamp: fixedTime,
+    players: [{ name: 'First', points: 150, score: 1, questionsDone: 1, totalTime: 2 }],
+    config: {
+      baseTables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], otherMin: 1, otherMax: 12,
+      qPerPlayer: 9, currentMode: 'FRAC', fractionLevel: 'HARD', rounds: 3,
+      questionsPerRound: 3, totalQuestionsPerPlayer: 9
+    }
+  });
+});
+
+test('leaderboard and append tolerate invalid JSON while admin propagates it', () => {
+  const { page, get, history, storage } = quiz('MULT');
+  storage.set(historyKey, '{');
+  page.loadLeaderboard();
+  assert.match(get('historyList').innerHTML, /No data yet/);
+  assert.equal(storage.get(historyKey), '{');
+  assert.throws(() => page.renderAdminDashboard(), { name: 'SyntaxError' });
+  page.saveSessionToHistory([player('A')]);
+  assert.equal(history().length, 1);
+  storage.set(historyKey, '{}');
+  assert.throws(() => page.loadLeaderboard(), { name: 'TypeError' });
+  assert.throws(() => page.saveSessionToHistory([]), { name: 'TypeError' });
+  assert.equal(storage.get(historyKey), '{}');
+});
+
+test('admin uses stored winner order, newest match first and weighted accuracy', () => {
+  const { page, get, storage } = quiz('MULT');
+  const matches = [
+    { timestamp: '2024-01-01', players: [
+      { name: 'A', points: 5, score: 1, questionsDone: 1 }, { name: 'B', points: 10, score: 0, questionsDone: 0 }
+    ] },
+    { timestamp: '2024-02-01', players: [
+      { name: 'B', points: 10, score: 0, questionsDone: 0 }, { name: 'A', points: 15, score: 1, questionsDone: 3 }
+    ] }
+  ];
+  storage.set(historyKey, JSON.stringify(matches));
+  page.renderAdminDashboard();
+  const rows = get('#matchHistoryTable tbody').children;
+  assert.match(rows[0].innerHTML, /<strong>B<\/strong> \(10\)/);
+  assert.match(rows[1].innerHTML, /<strong>A<\/strong> \(5\)/);
+  const stats = get('#playerStatsTable tbody').children.map(row =>
+    Array.from(row.innerHTML.matchAll(/<td>(.*?)<\/td>/g), m => m[1]));
+  assert.deepEqual(stats, [
+    ['#1', 'A', '2', '1', '50%', '10', '50.0%'],
+    ['#2', 'B', '2', '1', '50%', '10', '-']
+  ]);
+  page.loadLeaderboard();
+  assert.match(get('historyList').children[0].innerHTML, /#1 A.*20 pts .*2 matches/);
+  assert.equal(storage.get(historyKey), JSON.stringify(matches));
+});
+
+test('clearing history requires confirmation and refreshes both views without erasing the game', () => {
+  const { page, get, storage, savedGame } = quiz('MULT', 'EASY', legacyGame());
+  const alerts = [];
+  storage.set(historyKey, '[{}]');
+  page.alert = message => alerts.push(message);
+  page.confirm = () => false;
+  get('clearHistoryBtn').click();
+  assert.equal(storage.get(historyKey), '[{}]');
+  assert.deepEqual(alerts, []);
+  page.confirm = () => true;
+  get('clearHistoryBtn').click();
+  assert.equal(storage.has(historyKey), false);
+  assert.deepEqual(savedGame(), legacyGame());
+  assert.deepEqual(alerts, ['History cleared.']);
+  assert.match(get('historyList').innerHTML, /No data yet/);
+  assert.match(get('#matchHistoryTable tbody').innerHTML, /No matches recorded/);
+  assert.match(get('#playerStatsTable tbody').innerHTML, /No data available/);
+});
