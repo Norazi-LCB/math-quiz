@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="multiplication_quiz.css">
   <script src="quiz_common.js"></script>
   <script src="advanced_fraction_engine.js"></script>
+  <script src="questions/registry.js"></script>
 <style>
 /* ===== CHALKBOARD SOLUTION MODAL ===== */
 .sol-modal-overlay{
@@ -303,22 +304,25 @@
         }
       };
 
-      let topicQuestionDeck = [];
-      let algebraQuestionDeck = [];
+      // Resolve Math.random at draw time so browser overrides still apply after startup.
+      const questionTools = { random: () => Math.random(), shuffle };
+      const questionRegistry = createQuestionRegistry(questionTools, {
+        MULT: () => generateBasicQuestion('MULT'),
+        ADD: () => generateBasicQuestion('ADD'),
+        SUB: () => generateBasicQuestion('SUB'),
+        DIV: () => generateBasicQuestion('DIV'),
+        MISSING: () => generateBasicQuestion('MISSING'),
+        FRAC: () => generateFractionQuestion(fractionLevel),
+        DECIMAL: () => generateDecimalQuestion(),
+        PERCENT: () => generatePercentQuestion(),
+        RATIO: () => generateRatioQuestion(),
+        ALGEBRA: () => generateAlgebraQuestion(),
+        INTEGER_ORDER: () => generateIntegerOrderQuestion()
+      });
 
-      function nextMixedTopic() {
-        if (topicQuestionDeck.length === 0) {
-          topicQuestionDeck = shuffle(["DECIMAL", "PERCENT", "RATIO"]);
-        }
-        return topicQuestionDeck.pop();
-      }
-
-      function nextAlgebraTopic() {
-        if (algebraQuestionDeck.length === 0) {
-          algebraQuestionDeck = shuffle(["ALGEBRA", "INTEGER_ORDER"]);
-        }
-        return algebraQuestionDeck.pop();
-      }
+      function nextMixedTopic() { return questionRegistry.nextMixedTopic(); }
+      function nextAlgebraTopic() { return questionRegistry.nextAlgebraTopic(); }
+      function generateQuestion() { return questionRegistry.generate(currentMode); }
 
       function isHardFracMode() {
         return currentMode === 'FRAC' && fractionLevel === 'HARD';
@@ -1254,29 +1258,7 @@
         };
       }
 
-      // Generate a math question based on currentMode
-      function generateQuestion() {
-        if (currentMode === "FRAC") {
-          return generateFractionQuestion(fractionLevel);
-        }
-
-        let mode = currentMode;
-        if (mode === "TOPIC_MIXED") {
-          mode = nextMixedTopic();
-        } else if (mode === "ALGEBRA_MIXED") {
-          mode = nextAlgebraTopic();
-        }
-        if (mode === "MIXED") {
-          const types = ["ADD", "SUB", "DIV", "DECIMAL", "PERCENT", "RATIO"];
-          mode = types[Math.floor(Math.random() * types.length)];
-        }
-
-        if (mode === "DECIMAL") return generateDecimalQuestion();
-        if (mode === "PERCENT") return generatePercentQuestion();
-        if (mode === "RATIO") return generateRatioQuestion();
-        if (mode === "ALGEBRA") return generateAlgebraQuestion();
-        if (mode === "INTEGER_ORDER") return generateIntegerOrderQuestion();
-
+      function generateBasicQuestion(mode) {
         if (mode === "MISSING") {
           const missingTypes = ["MULT", "ADD", "SUB", "DIV"];
           const missingMode = missingTypes[Math.floor(Math.random() * missingTypes.length)];
